@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.8',APP_BUILD=16;
+<script>var APP_VER='1.7.9',APP_BUILD=17;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -54,7 +54,8 @@ button{cursor:pointer}
 .menu{position:relative}
 .menu .pop{display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:6px;box-shadow:0 10px 30px #0004;min-width:220px;z-index:20}
 .menu.open .pop{display:grid;gap:4px}
-.menu .pop .btn{justify-content:flex-start;width:100%;border-color:transparent}
+.menu .pop .btn{justify-content:flex-start;width:100%;border-color:transparent;white-space:normal;text-align:left;height:auto}
+.menu .pop{max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px);overflow-y:auto}
 .addbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--pn2);border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
 .addbar::-webkit-scrollbar{display:none}.addbar>*{flex:none}
 .target{display:flex;align-items:center;gap:7px;padding:0 12px;min-height:44px;border-radius:10px;background:var(--pn);border:1px solid var(--ln);font-size:13px;white-space:nowrap}
@@ -173,6 +174,10 @@ table.st tr.on td{background:var(--acc2)}
  .panel{border-left:0;border-top:1px solid var(--ln)}
 }
 @media (max-width:520px){.brand{display:none}.top .grp{gap:2px}.tabs button{padding:6px 9px}}
+/* phones: the view tabs move to a second header row so the buttons never overlap or push the page sideways */
+@media (max-width:560px){.top{flex-wrap:wrap;row-gap:6px}.top .tabs{order:9;flex:1 1 100%}.top .tabs button{flex:1 1 0;padding:6px 4px}}
+/* phones: more room for the drawing and the 3D view, compact buttons over the view */
+@media (max-width:560px){.addbar .target small{display:none}.addbar .target{max-width:46vw;overflow:hidden;text-overflow:ellipsis}body .wk{grid-template-rows:minmax(0,1fr) 40vh}.ovr{gap:4px}.ovr .btn{min-height:38px;padding:4px 9px;font-size:13px}.ovr.tl,.ovr.bl{max-width:calc(100% - 12px)}.ovr.tl{left:6px;top:6px}.ovr.bl{left:6px;bottom:6px}.ovr.br{right:6px;bottom:6px}}
 @media (max-width:760px){.wk{grid-template-rows:minmax(0,1fr) 48vh}.tabs button{padding:7px 10px}.top{gap:5px;padding:6px}.f{grid-template-columns:110px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -373,7 +378,9 @@ let DOCS=(()=>{try{const d=JSON.parse(localStorage.getItem('aspcad.docs')||'null
 if(!DOCS.list.some(x=>x.id===DOCS.cur))DOCS.cur=DOCS.list[0].id;
 let LS=docKey(DOCS.cur);
 function saveDocs(){try{localStorage.setItem('aspcad.docs',JSON.stringify(DOCS))}catch(e){}}
-function save(){try{localStorage.setItem(LS,stateJSON())}catch(e){}
+// the document lives in the device's storage; if it is full the user must know — otherwise the work is lost on restart
+let saveWarn=0;
+function save(){try{localStorage.setItem(LS,stateJSON());saveWarn=0}catch(e){if(Date.now()-saveWarn>60e3){saveWarn=Date.now();setTimeout(()=>toast('Не удалось сохранить изменения в памяти устройства — не хватает места. Сохраните проект в файл: «Файл» → «Сохранить проект», и закройте лишние вкладки документов.'),0)}}
  const d=DOCS.list.find(x=>x.id===DOCS.cur),t0=String((S.sheet&&S.sheet.stamp&&S.sheet.stamp.title)||'').trim(),t=t0===blankState().sheet.stamp.title?'':t0;   // стандартное название не показываем
 if(d&&(d.t||'')!==t){d.t=t;saveDocs();if(typeof renderDocBar==='function')renderDocBar()}}
 function mut(fn){const b=JSON.stringify(S);let res;try{res=fn();syncNet()}catch(err){S=JSON.parse(b);toast(err.message||String(err));return false}const a=JSON.stringify(S);if(b!==a){H.u.push(b);if(H.u.length>300)H.u.shift();H.r=[]}save();renderAll();return res===undefined?true:res}
@@ -1326,6 +1333,8 @@ function calcRun(){
  const outEls=S.els.filter(e=>C.side[e.id]==='out');
  if(!outEls.length)w('warn','Линия выброса не построена — потери на выбросе (труба, циклон, выход) не учтены.');
  else if(outR){const ends=outEls.filter(e=>e.type!=='tee'&&!childAt(e.id,'in'));for(const e of ends)if(!['exh','cyclone','filter'].includes(e.type))addLoc(outR,'Выход в атмосферу',1,outR.pd,e.id)}
+ // an open «+» on the suction: that branch ends in nothing — no flow and no diameter for it
+ {const oi=openPorts().filter(p=>p.id!=='fan'&&sideOfPort(p)==='in');if(oi.length)w('warn',`Ветвь не завершена отсосом: свободный вход у ${oi.slice(0,6).map(p=>code(p.id)+(p.port==='branch'?' (ответвление)':'')).join(', ')}${oi.length>6?' и др.':''} — она не учтена в расчёте. Добавьте отсос или удалите лишние элементы.`,oi[0].id)}
  for(const r of R.values()){if(!(r.q>0))continue;const lo=r.s.vLo??st.vmin,fl=r.parts.filter(p=>p.duct&&p.L>.05&&p.sl<(st.ang??60)-1e-6);
   if(r.v<lo-1e-9)w('warn',r.s.flat?`Участок № ${r.no}: скорость ${fmt(r.v,1)} м/с ниже ${fmt(lo,0)} м/с для пологих труб (уклон менее ${fmt0(st.ang??60)}°: ${fl.map(p=>code(p.id)+' '+fmt0(p.sl)+'°').join(', ')}) — пыль будет оседать. Уменьшите диаметр или сделайте трубы круче.`:`Участок № ${r.no}: скорость ${fmt(r.v,1)} м/с ниже ${fmt(lo,0)} м/с для вертикальных и крутых труб.`,(fl[0]||{}).id||r.s.els[0]);
   else if(r.v>st.vmax+1e-9){const nx=DIAMS.find(d=>d>r.d),vn=nx?vel(r.q,nx):0;if(!r.s.locked&&nx&&vn<lo-1e-9)w('info',`Участок № ${r.no}: ${fmt(r.v,1)} м/с — немного выше ${fmt(st.vmax,0)} м/с: стандартного диаметра в диапазоне нет, а ⌀${nx} дал бы ${fmt(vn,1)} м/с — меньше нормы ${fmt(lo,0)} м/с.`,r.s.els[0]);else w('warn',`Участок № ${r.no}: скорость ${fmt(r.v,1)} м/с выше ${fmt(st.vmax,0)} м/с — лишние потери давления и износ.`,r.s.els[0])}}
@@ -1594,7 +1603,7 @@ function netTab(){const C=compile(),kids=C.kids;let t='';const row=(e,depth)=>{c
   +SECh('Подбор диаметров',`<p class="note">Стандартный диаметр со скоростью ближе к целевой. Нижняя граница зависит от уклона труб участка в 3D: для элеваторов горизонтальные и наклонные — не менее 18 м/с, вертикальные и наклонные более 60° — не менее 12 м/с (п. 4.10 «Указаний по проектированию аспирационных установок»).</p>`+FL('Пологие — уклон менее',NF('set.ang',S.set.ang??60,'°'))+FL('Пологие, не менее',NF('set.vFlat',S.set.vFlat??18,'м/с'))+FL('Крутые и вертикальные, не менее',NF('set.vmin',S.set.vmin,'м/с'))+FL('Верхняя граница',NF('set.vmax',S.set.vmax,'м/с'))+FL('Целевая',NF('set.target',S.set.target,'м/с')))}
 function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"><input type="checkbox" data-f="${k}"${v?' checked':''}>${esc(l)}</label>`,N=LAST2?LAST2.N:0;
  return SECh('Лист',FL('Формат',SLF('sh.fmt',sh.fmt,Object.keys(FORMATS)))+FL('Ориентация',SLF('sh.orient',sh.orient,[['L','Альбомная'],['P','Книжная']]))+FL('Построение 2D',SLF('sh.mode',sh.mode||'proj',[['proj','Вид 3D-модели'],['flat','Отдельно от 3D (своя сеть)']]))+(sh.mode==='flat'?'':FL('Проекция',SLF('sh.proj',sh.proj,[['iso','Фронтальная изометрия'],['dim','Фронтальная диметрия'],['front','Фасад (без глубины)'],['top','План (сверху)']])))
-  +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...(SCALES.includes(+sh.scale)||!+sh.scale?[]:[[+sh.scale,'1:'+sh.scale+' — нет в ГОСТ 2.302']]),...SCALES.map(x=>[x,'1:'+x+(SCALE_REC.includes(x)?' · для схем':'')])]))+(+sh.scale&&!SCALES.includes(+sh.scale)?`<div class="warn">Масштаба 1:${sh.scale} нет в ряду ГОСТ 2.302-68 — выберите стандартный.</div>`:'')+(LAST2&&LAST2.over?`<div class="warn">При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.</div>`:'')
+  +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...(SCALES.includes(+sh.scale)||!+sh.scale?[]:[[+sh.scale,'1:'+sh.scale+' — нет в ГОСТ 2.302']]),...SCALES.map(x=>[x,'1:'+x+(SCALE_REC.includes(x)?' · для схем':'')])]))+(+sh.scale&&!SCALES.includes(+sh.scale)?`<div class="warn">Масштаба 1:${sh.scale} нет в ряду ГОСТ 2.302-68 — выберите стандартный.</div>`:'')+(LAST2&&LAST2.over?`<div class="warn">${+sh.scale?`При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.`:`Схема не помещается в поле листа даже при 1:${LAST2.N} — возьмите формат крупнее${sh.fmt!=='A1'?' (A2, A1)':''} или разделите сеть на несколько листов.`}</div>`:'')
   +FL('Оборудование',SLF('sh.eqm',sh.eqm||'scale',[['scale','В масштабе — по паспортным габаритам'],['sym','Условными знаками, без масштаба']]))
   +`<p class="note">Масштабы — по ГОСТ 2.302-68; для аксонометрических схем ГОСТ 21.602-2016 рекомендует 1:50, 1:100, 1:200 — «Авто» выбирает из них, а если схема не помещается — 1:400…1:1000. Длины труб — в масштабе; фронтальная изометрия и диметрия — по ГОСТ 2.317 (по глубине 1,0 и 0,5). ${(sh.eqm||'scale')==='sym'?'Оборудование — условными знаками без масштаба (ГОСТ 21.602, п. 6.2.2).':'Вентилятор и циклоны — упрощённым контуром в масштабе схемы по паспортным габаритам (ГОСТ 21.602, п. 6.2.2 допускает упрощённые контуры); оборудование без паспортных размеров — условным знаком.'}</p>`)
   +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
@@ -1617,7 +1626,8 @@ function applyF(k,el){U.mirN=0;U.folKeep=0;const[o,key]=k.split('.'),val=el.type
  mut(()=>{if(o==='sh'){if(el.type==='checkbox')S.sheet[key]=el.checked;else if(key==='scale')S.sheet.scale=+val;else S.sheet[key]=val;if(key==='fmt'||key==='orient'){S.sheet.specPos=null;S.sheet.secPos=null}}
   else if(o==='st')S.sheet.stamp[key]=val;
   else if(o==='set'){if(!(v>0))throw Error('Введите число больше нуля.');if(key==='ang'&&v>=90)throw Error('Угол — от 1 до 89°.');S.set[key]=v;if(S.set.vmin>S.set.vmax||(S.set.vFlat??18)>S.set.vmax)throw Error('Нижняя граница больше верхней.')}
-  else if(o==='fan'){if(['x','y','z'].includes(key)){if(isFinite(v))S.fan[key]=v}else if(key.startsWith('dm_'))setDm(S.fan,key,val,v);else if(key==='cat')setFanCat(val);else S.fan[key]=String(val).trim()}
+  else if(o==='fan'){if(['x','y','z'].includes(key)){if(!isFinite(v)||String(val).trim()==='')throw Error('Введите число.');if(Math.abs(v)>10000)throw Error('Координата — от −10 000 до 10 000 м.');S.fan[key]=v}else if(key.startsWith('dm_'))setDm(S.fan,key,val,v);else if(key==='cat')setFanCat(val);
+   else if(FAN_LIM[key]){const t=String(val).trim();if(t!==''){if(!isFinite(v)||v<0)throw Error('Введите число не меньше 0.');if(v>FAN_LIM[key][0])throw Error(FAN_LIM[key][1])}S.fan[key]=t}else S.fan[key]=txtLim(val,key)}
   else if(o==='secd'||o==='sec'){const sid=o==='secd'?key:compile().secOf[id]||(id==='fan'?'out':'');if(sid==='out'){S.fan.lockOut=val!=='auto';if(val!=='auto')S.fan.dOut=+val}else{const a=byId(sid);if(a){a.lock=val!=='auto';if(val!=='auto')a.d=+val}}}
   else if(o==='e'&&e){if(key==='dir'){if(val){let b;const n=keepFollow(id,()=>{b=orientDuct(id,val)});toast('Добавлен отвод '+code(b)+' — его угол и радиус можно изменить.'+(n?' Следующие элементы сохранили своё направление.':''))}}
    else if(key==='to'){if(val)U.mirN=keepFollow(id,()=>bendTo(id,val))}
@@ -1631,14 +1641,20 @@ function applyF(k,el){U.mirN=0;U.folKeep=0;const[o,key]=k.split('.'),val=el.type
       else{const t=teeLens({...e,lb:v,lbm:mode},D,Db),need=mode==='out'?t.li+.01-t.lo:mode==='in'?.01:t.li+.01,Lb=mode==='out'?v+t.lo:mode==='in'?v+t.li:v;
        if(Lb<t.li+.01-1e-9)throw Error(`Слишком коротко — ответвление не выйдет из трубы. ${mode==='out'?'По внешней стенке':mode==='in'?'По внутренней стенке':'По оси'} не меньше ${fmt(need,2)} м.`);e.lb=v;e.lbm=mode}}}
    else if(key==='lo'||key==='li'){if(String(val).trim()==='')delete e[key];else{if(!isFinite(v)||v<=0||v>20000)throw Error('Длина дуги — число в мм, больше 0.');e[key]=Math.round(v*10)/10}}
-   else if(key==='l2'||key==='a2'){if(String(val).trim()==='')delete e[key];else{if(!isFinite(v)||v<0||(key==='a2'&&v>180))throw Error(key==='l2'?'Длина на схеме — число ≥ 0.':'Угол 0–180°.');e[key]=v}}
+   else if(key==='l2'||key==='a2'){if(String(val).trim()==='')delete e[key];else{if(!isFinite(v)||v<0||(key==='a2'&&v>180)||(key==='l2'&&v>5000))throw Error(key==='l2'?'Длина на схеме — от 0 до 5000 м.':'Угол 0–180°.');e[key]=v}}
    else if(key.startsWith('dm_'))setDm(e,key,val,v);
    else if(key==='cat'){e.cat=val;const cy=cycById(val);if(cy)e.model=cy.name}
    else if(key==='eq'){e.eq=val;const x=eqLib(val);if(x){e.name=x.name;e.q=String(x.q);e.dp=String(x.dp)}}
-   else if(key==='hole'){const t=String(val).trim();if(t&&!holeOf({hole:t}))throw Error('Размер отверстия: 300×400 (мм) или ⌀350.');e.hole=t}
-   else if(['len','ang','rd','roll','q','dp','zeta'].includes(key)){if(val===''&&(key==='q'||key==='dp'||key==='zeta'))e[key]='';else{if(!isFinite(v))throw Error('Введите число.');if(key==='ang'&&e.type==='tee'&&(v<30||v>90))throw Error('Угол ответвления 30–90°.');if((key==='q'||key==='dp'||key==='zeta')&&v<0)throw Error('Значение не может быть отрицательным.');if(key==='len'&&(v<0||v>5000))throw Error('Длина от 0 до 5000 м.');if(key==='ang'&&e.type==='bend'&&(v<0||v>180))throw Error('Угол отвода 0–180°.');if(key==='rd'&&(v<.5||v>2.5))throw Error('R/D от 0,5 до 2,5.');if((key==='ang'||key==='roll')&&(e.type==='bend'||e.type==='tee'))U.mirN=keepFollow(id,()=>{e[key]=v});else e[key]=v}}
-   else e[key]=String(val).trim()}});mirToast();
+   else if(key==='hole'){const t=String(val).trim();if(t&&!holeOk(t))throw Error('Размер отверстия в мм: 300×400 или ⌀350 (от 20 до 5000 мм).');e.hole=t}
+   else if(['len','ang','rd','roll','q','dp','zeta'].includes(key)){if(val===''&&(key==='q'||key==='dp'||key==='zeta'))e[key]='';else{if(!isFinite(v))throw Error('Введите число.');if(key==='ang'&&e.type==='tee'&&(v<30||v>90))throw Error('Угол ответвления 30–90°.');if((key==='q'||key==='dp'||key==='zeta')&&v<0)throw Error('Значение не может быть отрицательным.');if(key==='q'&&v>200000)throw Error('Расход — не больше 200 000 м³/ч.');if(key==='dp'&&v>50000)throw Error('Потери — не больше 50 000 Па.');if(key==='zeta'&&v>1000)throw Error('ζ — не больше 1000.');const vv=key==='roll'?((v%360)+540)%360-180:v;if(key==='len'&&(v<0||v>5000))throw Error('Длина от 0 до 5000 м.');if(key==='ang'&&e.type==='bend'&&(v<0||v>180))throw Error('Угол отвода 0–180°.');if(key==='rd'&&(v<.5||v>2.5))throw Error('R/D от 0,5 до 2,5.');if((key==='ang'||key==='roll')&&(e.type==='bend'||e.type==='tee'))U.mirN=keepFollow(id,()=>{e[key]=vv});else e[key]=vv}}
+   else e[key]=txtLim(val,key)}});mirToast();
  if(o==='sh'&&(key==='fmt'||key==='orient'))fit2()}
+// limits of the fan's own figures (they stay as typed, e.g. «7,5»): value, message
+const FAN_LIM={q:[1e6,'Расход — не больше 1 000 000 м³/ч.'],p:[30000,'Давление — не больше 30 000 Па.'],n:[2000,'Мощность — не больше 2000 кВт.'],rpm:[10000,'Частота — не больше 10 000 об/мин.']};
+// free text: position marks stay short, names and models up to 120 characters
+const txtLim=(val,key)=>{const t=String(val).trim().replace(/\s+/g,' ');const m=key==='pos'?16:120;if(t.length>m)throw Error(`Не длиннее ${m} символов.`);return t};
+// opening of a hood: «300×400» or «⌀350», every size from 20 to 5000 мм
+const holeOk=t=>{const s=String(t).replace(/,/g,'.').trim();let m=s.match(/^(\d+(?:\.\d+)?)\s*[x×хX*]\s*(\d+(?:\.\d+)?)\s*(мм)?$/i);if(m)return +m[1]>=20&&+m[1]<=5000&&+m[2]>=20&&+m[2]<=5000;m=s.match(/^[⌀øØ∅Ф]?\s*(\d+(?:\.\d+)?)\s*(мм)?$/i);return!!m&&+m[1]>=20&&+m[1]<=5000};
 function act(a,v){const id=U.sel,e=byId(id);
  if(a==='del')return delSel();if(a==='sel')return selectEl(v);if(a==='first'){U.tgt={id:'fan',port:'in'};return addEl('duct')}
  if(a==='port'){U.tgt={id:id||'fan',port:v};renderAll();return}
@@ -1699,7 +1715,9 @@ const hashView=()=>location.hash==='#model-3d'?'d3':location.hash==='#calc'?'cal
 addEventListener('hashchange',()=>{const v=hashView();if(v!==U.view)setView(v,true)});
 function setNight(on){const r=document.documentElement;if(on)r.dataset.night='1';else delete r.dataset.night;$('#bNight').setAttribute('aria-pressed',on?'true':'false');try{localStorage.setItem('aspcad.night',on?'1':'0')}catch(e){}draw3()}
 $('#bNight').onclick=()=>setNight(document.documentElement.dataset.night!=='1');
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#xModal').hidden){$('#xModal').hidden=true;$('#xPrev').innerHTML='';return}const tg=ev.target,typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'),mod=ev.ctrlKey||ev.metaKey;
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#menu').classList.contains('open')){$('#menu').classList.remove('open');$('#bMenu').focus();return}
+ if(ev.key==='Escape'&&!$('#modal').hidden){const c=$('#mB').firstChild;if(c)c.click();return}
+ if(ev.key==='Escape'&&!$('#xModal').hidden){$('#xModal').hidden=true;$('#xPrev').innerHTML='';return}const tg=ev.target,typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'),mod=ev.ctrlKey||ev.metaKey;
  if(mod&&ev.code==='KeyS'){ev.preventDefault();saveProject();return}if(typing)return;
  if(mod&&ev.code==='KeyZ'){ev.preventDefault();ev.shiftKey?redo():undo();return}if(mod&&ev.code==='KeyY'){ev.preventDefault();redo();return}
  if((ev.key==='Delete'||ev.key==='Backspace')&&U.sel&&U.view!=='calc'){ev.preventDefault();delSel();return}if(ev.key==='Escape'&&U.sel){U.sel='';renderAll()}});
@@ -1900,6 +1918,8 @@ $('#updX').onclick=()=>{if(OTA.man)otaCfgSet({skip:OTA.man.build});hideBar()};
  else if(m&&m.fail&&!m.failShown){m.failShown=1;lsPut('aspcad.ota',m);lsDel('aspcad.ota.html');otaCfgSet({skip:m.build});setTimeout(()=>ask('Обновление не запустилось','Версия '+m.v+' дважды не смогла открыться, поэтому запущена встроенная версия '+APP_VER+'. Проекты не пострадали. Установить обновление заново можно в «Настройках».',[{t:'Понятно',v:1,pri:1}]),600)}
  OTA.st=otaState(null);paintSet();
  const c=otaCfg();if(otaCan()&&c.auto&&navigator.onLine!==false&&Date.now()-c.last>30*60e3)setTimeout(()=>otaCheck(true),3500)})();
+// read-only handle for automated checks (state, UI state, history); nothing in the app uses it
+window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3};
 
 }
 </script>
