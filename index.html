@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.4',APP_BUILD=12;
+<script>var APP_VER='1.7.5',APP_BUILD=13;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -546,12 +546,14 @@ function branchNormal(f,e){if(!e.bdir)return e.plane==='horizontal'?mul(f.u,e.se
  if(e.bdir==='up'||e.bdir==='down'){const n=sub(V(0,1,0),mul(f.t,f.t.y));if(len(n)<1e-7)return mul(f.v,-(e.sense||-1));return mul(norm(n),e.bdir==='up'?1:-1)}
  let n=cross(f.t,V(0,1,0));if(len(n)<1e-7)n=V(1,0,0);return mul(norm(n),e.bdir==='right'?1:-1)}
 const FANROT={'-x':90,'+x':270,'-z':0,'+z':180};
-// tee: straight passage length Lm (the branch joins in its middle) and branch length Lb, m; empty = automatic 2D / 2Db
-// branch length may be given along the axis (from the main axis), along the outer wall (obtuse side) or the inner wall (acute side);
-// a wall is measured from where it leaves the main pipe to the branch end. In the plane of both axes the main wall is y=R and a branch
-// generatrix at offset ±r meets it at λ=(R∓r·cosα)/sinα along the branch axis.
-const teeLens=(e,D,Db)=>{const a=clamp(num(e.ang)||45,10,90)*D2R,R=D/2,r=Db/2,lo=(R-r*Math.cos(a))/Math.sin(a),li=(R+r*Math.cos(a))/Math.sin(a),v=num(e.lb),m=e.lbm||'axis';
- let Lb=v>0?(m==='out'?v+lo:m==='in'?v+li:v):2*Db;Lb=Math.max(Lb,li+.01);return{Lm:num(e.lm)>0?num(e.lm):2*D,Lb,Lo:Lb-lo,Li:Lb-li,lo,li}};
+// tee: прямой проход Lm — от фланца до фланца; ответвление врезано у начала прохода (со стороны вентилятора): его внешняя стенка
+// (тупая сторона угла) выходит из трубы прямо у фланца начала. В плоскости осей стенка прохода y=R, образующая ответвления со смещением ±r
+// встречает её при λ=(R∓r·cosα)/sinα по оси ответвления; ось ответвления пересекает ось прохода в xj = r·sinα − lo·cosα от фланца начала,
+// след ответвления на проходе — от 0 до Db/sinα. Длина ответвления: по внешней стенке от фланца начала до фланца ответвления (фланец–фланец,
+// lbm 'out'), по оси от оси прохода ('axis') или по внутренней стенке от места выхода из трубы ('in'). Пусто — 2·Db фланец–фланец, Lm = max(2D, след + 5 см).
+const teeLens=(e,D,Db)=>{const a=clamp(num(e.ang)||45,10,90)*D2R,R=D/2,r=Db/2,sa=Math.sin(a),ca=Math.cos(a),lo=(R-r*ca)/sa,li=(R+r*ca)/sa,v=num(e.lb),m=e.lbm||'axis';
+ let Lb=v>0?(m==='out'?v+lo:m==='in'?v+li:v):2*Db+lo;Lb=Math.max(Lb,li+.01);const xj=r*sa-lo*ca,foot=Db/sa;
+ return{Lm:num(e.lm)>0?num(e.lm):Math.max(2*D,foot+.05),Lb,Lo:Lb-lo,Li:Lb-li,lo,li,xj,foot,xm:foot/2,Lc:Lb-R/sa}};
 // suction cone (hood) of a source: radius and length, m
 const coneR=D=>Math.max(.09,D*.85),coneL=D=>Math.max(.16,coneR(D)*1.3);
 // elbow arc(s) that bring the line from direction t to straight down (into the outlet pipe of a cyclone/filter)
@@ -572,8 +574,8 @@ function geometry(C){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dO
   else if(e.type==='bend'){const a=clamp(num(e.ang)||0,0,180),R=D*bendRD(e,D*1000),n=bendNormal(f,e),steps=Math.max(2,Math.ceil(a/6)),pts=[];
    for(let i=0;i<=steps;i++){const s=a*i/steps*D2R;pts.push(add(add(P,mul(f.t,R*Math.sin(s))),mul(n,R*(1-Math.cos(s)))))}
    const fo=a>0.01?turnF(f,n,a*D2R):f;g.pts=pts;g.b=pts[pts.length-1];g.tOut=fo.t;g.R=R;visit(e.id,'in',g.b,fo,depth+1)}
-  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li}=teeLens(e,D,Db),join=add(P,mul(f.t,Lm/2)),main=add(P,mul(f.t,Lm)),bf=turnF(f,branchNormal(f,e),clamp(num(e.ang)||45,10,90)*D2R),bp=add(join,mul(bf.t,Lb));
-   Object.assign(g,{b:main,pts:[P,main],join,bend:bp,tb:bf.t,Db,Lm,Lb,Lo,Li,tOut:f.t});visit(e.id,'main',main,f,depth+1);visit(e.id,'branch',bp,bf,depth+1)}
+  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,lo,xj,foot,xm,Lc}=teeLens(e,D,Db),join=add(P,mul(f.t,xj)),main=add(P,mul(f.t,Lm)),bf=turnF(f,branchNormal(f,e),clamp(num(e.ang)||45,10,90)*D2R),bp=add(join,mul(bf.t,Lb));
+   Object.assign(g,{b:main,pts:[P,main],join,bs:add(join,mul(bf.t,lo)),bend:bp,tb:bf.t,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:f.t});visit(e.id,'main',main,f,depth+1);visit(e.id,'branch',bp,bf,depth+1)}
   else if(e.type==='damper'){const b=add(P,mul(f.t,.25));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='source'){const st=add(P,mul(f.t,Math.max(D,.15))),cr=coneR(D),he=add(st,mul(f.t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:cr,tOut:f.t})}
   else if(e.type==='exh'){g.b=add(P,mul(f.t,.05));g.pts=[P,g.b];g.tOut=f.t}
@@ -609,8 +611,8 @@ function geometryFlat(C){const G3=geometry(C),G={el:{},ports:[],eqs:[],flat:true
   if(e.type==='duct'){const L=num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0),b=add(P,mul(t,L));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='bend'){const g3=G3.el[e.id],tr=turn2(t,g3&&g3.tOut,e,num(e.ang)||0),a=clamp(tr.a,0,180),s=tr.s,R=D*bendRD(e,D*1000),n=s>0?V(t.y,-t.x,0):V(-t.y,t.x,0),steps=Math.max(2,Math.ceil(a/6)),pts=[];
    for(let i=0;i<=steps;i++){const f=a*i/steps*D2R;pts.push(add(add(P,mul(t,R*Math.sin(f))),mul(n,R*(1-Math.cos(f)))))}const to=cw(t,s*a*D2R);Object.assign(g,{pts,b:pts[pts.length-1],tOut:to,R,s2:s,a2:a});visit(e.id,'in',g.b,to,depth+1)}
-  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li}=teeLens(e,D,Db),join=add(P,mul(t,Lm/2)),main=add(P,mul(t,Lm)),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,clamp(num(e.ang)||45,10,90)),bt=cw(t,tr.s*clamp(num(e.ang)||45,10,90)*D2R),bp=add(join,mul(bt,Lb));
-   Object.assign(g,{b:main,pts:[P,main],join,bend:bp,tb:bt,Db,Lm,Lb,Lo,Li,tOut:t,s2:tr.s});visit(e.id,'main',main,t,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
+  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,xj,foot,xm,Lc}=teeLens(e,D,Db),join=P,main=add(P,mul(t,Lm)),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,clamp(num(e.ang)||45,10,90)),bt=cw(t,tr.s*clamp(num(e.ang)||45,10,90)*D2R),bp=add(P,mul(bt,Lo));   // на схеме: линия ответвления от начала тройника, длина фланец–фланец
+   Object.assign(g,{b:main,pts:[P,main],join,bs:P,bend:bp,tb:bt,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:t,s2:tr.s});visit(e.id,'main',main,t,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
   else if(e.type==='damper'){const b=add(P,mul(t,.25));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='source'){const st=add(P,mul(t,Math.max(D,.15))),he=add(st,mul(t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:coneR(D),tOut:t})}
   else if(e.type==='exh'){Object.assign(g,{b:add(P,mul(t,.05)),tOut:t});g.pts=[P,g.b]}
@@ -711,7 +713,7 @@ function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(
  const walk=(owner,port,d,depth)=>{if(depth>400)return;const e=childAt(owner,port);
   if(!e){const gp=G.ports.find(x=>x.id===owner&&x.port===port);if(gp){const p2=P(gp.p,d);L.ports.push({id:owner,port,p:p2,t:dir2(gp.t)});grow(p2)}return}
   const g=G.el[e.id];if(!g)return;const r={id:e.id,type:e.type};L.el[e.id]=r;r.pts=(g.pts||[]).map(p=>P(p,d));r.pts.forEach(grow);
-  if(e.type==='tee'){r.br=[P(g.join,d),P(g.bend,d)];r.br.forEach(grow);walk(e.id,'main',d,depth+1);walk(e.id,'branch',d,depth+1);return}
+  if(e.type==='tee'){r.br=[P(g.a,d),P(g.bend,d)];r.br.forEach(grow);walk(e.id,'main',d,depth+1);walk(e.id,'branch',d,depth+1);return}
   if(e.type==='source'){const st=r.pts[1]||r.pts[0],b2=r.pts.length>1&&len(sub(r.pts[0],r.pts[1]))>.05?norm(sub(r.pts[0],r.pts[1])):dir2(mul(g.t,-1));let rot=0;if(b2)rot=Math.round(Math.atan2(b2.x,-b2.y)*R2D*10)/10;
    const s={type:'source',id:e.id,e,rot,mir:false,x:0,y:0},o=xf2({...s,x:0,y:0},...SYM2.source.ports[0]);s.x=st.x-o.x;s.y=st.y-o.y;addSym(s);r.sym=s;return}
   if((e.type==='cyclone'||e.type==='filter')&&g.out){const wi=dir2(g.tIn)||V(1,0),s={type:e.type,id:e.id,e,rot:0,mir:wi.x<-.3,x:0,y:0},sp=SYM2[e.type].ports,o=xf2(s,...sp[0]),a=r.pts[r.pts.length-1];s.x=a.x-o.x;s.y=a.y-o.y;addSym(s);r.sym=s;
@@ -725,8 +727,8 @@ function fit2k(C,G,z){const zw=z.x1-z.x0,zh=z.y1-z.y0,fits=k=>{const L=layout2(C
 const NICE=[10,20,25,40,50,75,100,150,200,250,300,400,500,1000,2000];
 function scaleK(C,G,z){const N=+S.sheet.scale;if(N>0)return{k:1000/N,N};const kf=fit2k(C,G,z),n=NICE.find(x=>1000/x<=kf*1.0001)||2000;return{k:1000/n,N:n}}
 // ---------- document ----------
-// tee lengths as entered: straight / branch (axis, outer or inner wall)
-const teeTxt=e=>(num(e.lm)>0?fmt(num(e.lm),2):'авто')+'/'+(num(e.lb)>0?({out:'внеш. ',in:'внутр. '}[e.lbm]||'')+fmt(num(e.lb),2):'авто')+' м';
+// tee lengths as entered: straight / branch (flange to flange along the outer wall, or axis / inner wall)
+const teeTxt=e=>(num(e.lm)>0?fmt(num(e.lm),2):'авто')+'/'+(num(e.lb)>0?({axis:'по оси ',in:'внутр. '}[e.lbm||'axis']||'')+fmt(num(e.lb),2):'авто')+' м';   // ответвление без пометки — фланец–фланец
 function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.filter(Boolean).join(', ');
  rows.push([F.pos||'В1',EQN.fan+(()=>{const t=[];const q=num(F.q)||C.total;if(q)t.push('Q='+fmt0(q)+' м³/ч');if(F.p)t.push('P='+F.p+' Па');if(F.n)t.push('N='+F.n+' кВт');if(F.rpm)t.push('n='+F.rpm+' об/мин');return t.length?', '+t.join(', '):''})(),F.model||'','1','шт.']);
  for(const t of['cyclone','filter'])for(const e of S.els.filter(x=>x.type===t)){const cy=t==='cyclone'&&cycOf(e),sc=sm.get(C.secOf[e.id]),dpc=cy&&sc&&sc.q>0?Math.round(cycDp(cy,sc.q,calcRho(),C.side[e.id]==='out'&&!childAt(e.id,'in')).dp/10)*10:0;rows.push([e.pos||'',ext([EQN[t],dpc?'ΔP≈'+dpc+' Па':e.dp?'ΔP='+e.dp+' Па':'']),e.model||'','1','шт.'])}
@@ -956,8 +958,8 @@ function build3(){if(!GL.ok)return;const gl=GL.gl,C=compile(),G=geometry(C);LAST
  for(const id in G.el){const g=G.el[id],e=byId(id);if(!e)continue;const r=g.D/2,mb=new MB(),isS=id===sel;const col=isS?COL.sel:(e.type==='duct'?COL.duct:COL.fit);
   if(e.type==='duct'){if(len(sub(g.b,g.a))>1e-4)cyl(mb,g.a,g.b,r,r,22,false);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r})}
   else if(e.type==='bend'){if(g.pts.length>1&&len(sub(g.b,g.a))>1e-4){tube(mb,g.pts,r,20);for(let i=1;i<g.pts.length;i++)R3.picks.push({k:'seg',id,a:g.pts[i-1],b:g.pts[i],r})}else{sphere(mb,g.a,r*1.05);R3.picks.push({k:'ball',id,c:g.a,r})}}
-  else if(e.type==='tee'){cyl(mb,g.a,g.b,r,r,22,false);const rb=g.Db/2;cyl(mb,g.join,g.bend,rb,rb,20,false);sphere(mb,g.join,Math.max(r,rb)*1.02);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,r],[g.bend,g.tb,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);
-   R3.picks.push({k:'seg',id,a:g.a,b:g.b,r},{k:'seg',id,a:g.join,b:g.bend,r:rb})}
+  else if(e.type==='tee'){cyl(mb,g.a,g.b,r,r,22,false);const rb=g.Db/2;cyl(mb,g.bs||g.join,g.bend,rb,rb,20,false);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,r],[g.bend,g.tb,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);
+   R3.picks.push({k:'seg',id,a:g.a,b:g.b,r},{k:'seg',id,a:g.bs||g.join,b:g.bend,r:rb})}
   else if(e.type==='damper'){cyl(mb,g.a,g.b,r*1.12,r*1.12,22,true);const q=anyPerp(g.t),m=mul(add(g.a,g.b),.5);cyl(mb,add(m,mul(q,r*1.1)),add(m,mul(q,r*1.1+.16)),.015,.015,8,true);box(mb,add(m,mul(q,r*1.1+.17)),.07,.02,.02);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:r*1.2})}
   else if(e.type==='source'){cyl(mb,g.a,g.pts[1],r,r,20,false);const[h0,h1]=g.hood,t=g.t,cr=g.coneR||Math.max(.09,r*1.7),hb=new MB();
    cyl(hb,h0,h1,r*1.05,cr,30,false);cyl(hb,sub(h1,mul(t,.025)),h1,cr*1.04,cr*1.04,30,false);cyl(hb,sub(h0,mul(t,.02)),add(h0,mul(t,.03)),r*1.18,r*1.18,20,true);
@@ -1146,7 +1148,7 @@ function calcRun(){
  if(noDp.length)w('warn',`Не задано сопротивление укрытия ΔP у ${noDp.length>1?'отсосов':'отсоса'} ${noDp.map(e=>e.pos||code(e.id)).join(', ')} — потери на входе не учтены. Укажите ΔP в свойствах отсоса (по паспорту оборудования или нормам аспирации).`,noDp[0].id);
  // tees: friction of the body, Crane losses on both inlets, transition of the straight inlet to the common diameter
  for(const e of S.els.filter(x=>x.type==='tee')){const g=G.el[e.id],r0=secR(e.id);if(!g||!r0)continue;const mc=childAt(e.id,'main'),bc=childAt(e.id,'branch'),rm=mc&&secR(mc.id),rb=bc&&secR(bc.id);
-  r0.L+=g.Lm/2;r0.parts.push({id:e.id,L:g.Lm/2,lab:'тройник · общий ствол'});if(rm){rm.L+=g.Lm/2;rm.parts.push({id:e.id,L:g.Lm/2,lab:'тройник · проход'})}if(rb){rb.L+=g.Lb;rb.parts.push({id:e.id,L:g.Lb,lab:'тройник · ответвление по оси'})}
+  const xc=Math.min(g.Lm,g.xm??g.Lm/2),Lc=Math.max(0,g.Lc??g.Lb);r0.L+=xc;r0.parts.push({id:e.id,L:xc,lab:'тройник · общий ствол (до врезки)'});if(rm){rm.L+=g.Lm-xc;rm.parts.push({id:e.id,L:g.Lm-xc,lab:'тройник · проход'})}if(rb){rb.L+=Lc;rb.parts.push({id:e.id,L:Lc,lab:'тройник · ответвление от стенки трубы'})}
   if(rm&&rb&&rm.q>0&&rb.q>0){const ang=clamp(Math.acos(clamp(dot(norm(g.t),norm(g.tb)),-1,1))*R2D,30,90);
    if(rb.d>r0.d){w('err',`Тройник ${code(e.id)}: ответвление ⌀${rb.d} больше общей трубы ⌀${r0.d} — модель тройника неприменима, его потери не учтены.`,e.id);continue}
    const ks=teeK(r0.d,rb.d,rm.q,rb.q,ang),pc=r0.pd;addLoc(rm,`Тройник ${fmt(ang,0)}° · проход (к уч. № ${r0.no})`,ks.main*pc/Math.max(1e-9,rm.pd),ks.main*pc,e.id);addLoc(rb,`Тройник ${fmt(ang,0)}° · ответвление (к уч. № ${r0.no})`,ks.branch*pc/Math.max(1e-9,rb.pd),ks.branch*pc,e.id);
@@ -1384,10 +1386,11 @@ function inspector(){const C=compile(),G=geometry(C),id=U.sel;
  if(e.type==='tee'){h+=FL('Угол ответвления',CHP('tang',TEE_ANG,num(e.ang),'°'))+FL('Точно',NF('e.ang',e.ang,'°','30–90'))+FL('Сторона',SEG('sense',[[-1,'↶ Слева'],[1,'↷ Справа']],e.bdir?'':e.sense))
   +FL('Ответвление в 3D',SLF('e.bdir',e.bdir||'',[['','По схеме (в плоскости)'],['up','Вверх ↑'],['down','Вниз ↓'],['right','Вправо → (горизонтально)'],['left','Влево ← (горизонтально)']]))
   +FL('Плоскость',SLF('e.plane',e.plane==='horizontal'?'horizontal':'vertical',[['vertical','Вертикальная'],['horizontal','Горизонтальная · в глубину']]))
-  +SECh('Длины тройника',FL('Прямой проход',NF('e.lm',e.lm,'м','авто '+fmt(g&&g.Lm||0,2)))
-   +(()=>{const m=num(e.lb)>0?(e.lbm||'axis'):'',ph=x=>(m?'= ':'авто ')+fmt(x||0,2);return FL('Ответвление по оси',NF('e.lbx',m==='axis'?e.lb:'','м',ph(g&&g.Lb)))
-    +FL('По внешней стенке',NF('e.lbo',m==='out'?e.lb:'','м',ph(g&&g.Lo)))+FL('По внутренней стенке',NF('e.lbi',m==='in'?e.lb:'','м',ph(g&&g.Li)))})()
-   +`<p class="note">Длину ответвления введите в одно поле — по оси или по стенке, остальные пересчитаются. Ось — от оси прямого прохода; стенка — от места, где она выходит из основной трубы, до фланца. Внешняя стенка — с тупой стороны угла (длиннее), внутренняя — с острой. Ответвление врезается в середину прямого прохода; пустые поля — длины по умолчанию.</p>`)
+  +SECh('Длины тройника (фланец–фланец)',FL('Прямой проход',NF('e.lm',e.lm,'м','авто '+fmt(g&&g.Lm||0,2)))
+   +(()=>{const m=num(e.lb)>0?(e.lbm||'axis'):'',ph=x=>(m?'= ':'авто ')+fmt(x||0,2);return FL('Ответвление',NF('e.lbo',m==='out'?e.lb:'','м',ph(g&&g.Lo)))
+    +FL('или по оси',NF('e.lbx',m==='axis'?e.lb:'','м',ph(g&&g.Lb)))+FL('или по внутренней стенке',NF('e.lbi',m==='in'?e.lb:'','м',ph(g&&g.Li)))})()
+   +(g&&g.foot?KVh('Врезка ответвления',`от начала прохода, 0–${fmt(g.foot,2)} м`):'')
+   +`<p class="note">Ответвление врезано у начала прохода (со стороны вентилятора): его внешняя стенка выходит прямо от фланца начала трубы. Прямой проход — между его фланцами; ответвление — от фланца начала прохода до фланца ответвления по внешней (длинной) стенке. Можно ввести длину по оси (от оси прохода) или по внутренней стенке — остальные пересчитаются. Пустые поля — длины по умолчанию.</p>`)
   +SECh('Продолжить',`<div class="row"><button class="btn${U.tgt.id===id&&U.tgt.port==='main'?' pri':''}" data-a="port" data-v="main">Прямой ход</button><button class="btn${U.tgt.id===id&&U.tgt.port==='branch'?' pri':''}" data-a="port" data-v="branch">Ответвление</button></div>`);
   const br=childAt(id,'branch'),bs=br&&C.sm.get(C.secOf[br.id]);if(bs)h+=KVh('Ответвление',`№${bs.no} · ⌀${bs.d}`)}
  if(e.type==='source'){const cr=cropOf(calcSet().crop),qs=num(e.q)||0,ho=holeOf(e),vh=ho&&qs>0?qs/3600/ho.F:null,nd=qs>0?holeNeed(qs,cr.lim):null;
@@ -1444,7 +1447,7 @@ function applyF(k,el){const[o,key]=k.split('.'),val=el.type==='checkbox'?el.chec
      if(String(val).trim()===''){if(key==='lm')delete e.lm;else if((e.lbm||'axis')===mode){delete e.lb;delete e.lbm}}
      else{if(!isFinite(v)||v<=0||v>50)throw Error('Длина тройника — от 0,05 до 50 м.');
       const C=compile(),br=childAt(id,'branch'),D=C.dOf(id)/1000,Db=(br?C.dOf(br.id):C.dOf(id))/1000;
-      if(key==='lm'){if(v<Db)throw Error(`Прямой проход не короче диаметра ответвления (${fmt(Db,3)} м).`);e.lm=v}
+      if(key==='lm'){const ft=teeLens(e,D,Db).foot;if(v<ft+.01)throw Error(`Прямой проход короче врезки ответвления: нужно не меньше ${fmt(ft+.01,2)} м (⌀${fmt(Db*1000,0)} под ${fmt0(clamp(num(e.ang)||45,10,90))}°).`);e.lm=v}
       else{const t=teeLens({...e,lb:v,lbm:mode},D,Db),need=mode==='out'?t.li+.01-t.lo:mode==='in'?.01:t.li+.01,Lb=mode==='out'?v+t.lo:mode==='in'?v+t.li:v;
        if(Lb<t.li+.01-1e-9)throw Error(`Слишком коротко — ответвление не выйдет из трубы. ${mode==='out'?'По внешней стенке':mode==='in'?'По внутренней стенке':'По оси'} не меньше ${fmt(need,2)} м.`);e.lb=v;e.lbm=mode}}}
    else if(key==='lo'||key==='li'){if(String(val).trim()==='')delete e[key];else{if(!isFinite(v)||v<=0||v>20000)throw Error('Длина дуги — число в мм, больше 0.');e[key]=Math.round(v*10)/10}}
