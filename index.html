@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.1',APP_BUILD=9;
+<script>var APP_VER='1.7.2',APP_BUILD=10;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -262,9 +262,9 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
  <div class="grp hide-m"><button class="btn" id="bPdf2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg>PDF</button><button class="btn pri" id="bPrint2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Печать</button></div>
  <div class="menu" id="menu"><button class="btn" id="bMenu" aria-haspopup="true">Файл ▾</button>
   <div class="pop" role="menu">
-   <button class="btn" data-m="new">Новый проект</button><button class="btn" data-m="open">Открыть проект…</button><button class="btn" data-m="save">Сохранить проект (.json)</button>
+   <button class="btn" data-m="new">Очистить / новый проект…</button><button class="btn" data-m="open">Открыть проект…</button><button class="btn" data-m="save">Сохранить проект (.json)</button>
    <button class="btn" data-m="png">Скачать PNG</button><button class="btn" data-m="pdf">Скачать PDF</button><button class="btn" data-m="print">Печать</button>
-   <button class="btn" data-m="csv">Ведомость координат (CSV)</button><button class="btn" data-m="demo">Открыть пример</button>
+   <button class="btn" data-m="copy32">2D-схема = копия 3D-модели</button><button class="btn" data-m="csv">Ведомость координат (CSV)</button><button class="btn" data-m="demo">Открыть пример</button>
   </div></div>
 </header>
 <div class="addbar" id="addbar"></div>
@@ -333,22 +333,35 @@ const anyPerp=u=>{const t=Math.abs(u.y)<.9?V(0,1,0):V(1,0,0);return norm(cross(u
 const today=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getFullYear()).slice(2)};
 function blankState(){return{v:2,seq:0,
  fan:{model:'ВЦП 7-40 №5',cat:'',pos:'В1',q:'',p:'',n:'',rpm:'',x:0,y:10,z:0,dir:'-x',h2:'',ho2:'+y',dOut:200,lockOut:false},
- els:[],
+ els:[],act:'3',alt:null,
  set:{vmin:12,vFlat:18,ang:60,vmax:22,target:18},
  calc:{t:20,p:101.325,rough:.15,reserve:10,leak:0,etaFan:.6,etaDrive:.95,tol:10,angSrc:60,crop:'all'},
  sheet:{fmt:'A3',orient:'L',scale:0,proj:'iso',mode:'proj',showD:true,showL:true,showSec:true,showQ:false,showAng:false,showModel:true,showNames:false,showFlow:true,showFl:true,spec:true,secT:true,xStamp:true,off:null,specPos:null,secPos:null,
   stamp:{code:'А-1',obj:'',title:'Схема аспирационной сети А-1',stage:'Р',sheet:'1',sheets:'1',org:'',dev:'',chk:'',nctr:'',appr:'',date:today()}}}}
 let S=blankState();
+// ---------- две сети: 3D-модель и отдельная 2D-схема ----------
+// S.fan/S.els — сеть, которая сейчас на экране (S.act: '3' или '2'); S.alt — вторая сеть {fan,els} или null (2D-схемы ещё нет).
+const blankNet=()=>({fan:blankState().fan,els:[]}),cloneNet=n=>JSON.parse(JSON.stringify(n));
+function getNet(k){return(S.act||'3')===k?{fan:S.fan,els:S.els}:S.alt}
+function setNet(k,n){if((S.act||'3')===k){S.fan=n.fan;S.els=n.els}else S.alt=n}
+function swapRaw(){const cur={fan:S.fan,els:S.els},o=S.alt||blankNet();S.fan=o.fan;S.els=o.els;S.alt=cur;S.act=S.act==='2'?'3':'2'}
+function withNet(k,fn){if((S.act||'3')===k)return fn();swapRaw();try{return fn()}finally{swapRaw()}}
+// в файле и в памяти 3D-модель всегда в S.els, 2D-схема — в S.alt (так проект читают и старые версии)
+function stateJSON(sp){const o=S.act==='2'?Object.assign({},S,{fan:S.alt.fan,els:S.alt.els,act:'3',alt:{fan:S.fan,els:S.els}}):S;return JSON.stringify(o,null,sp)}
 const nid=()=>{let n=1;const ids=new Set(S.els.map(e=>e.id));while(ids.has('e'+n))n++;return'e'+n};
 // ---------- history / persistence ----------
 const H={u:[],r:[]};
 let renderAll=()=>{};
 let afterLoad=()=>{};
 const LS='aspcad.v2';
-function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function mut(fn){const b=JSON.stringify(S);let res;try{res=fn()}catch(err){S=JSON.parse(b);toast(err.message||String(err));return false}const a=JSON.stringify(S);if(b!==a){H.u.push(b);if(H.u.length>300)H.u.shift();H.r=[]}save();renderAll();return res===undefined?true:res}
-function undo(){if(!H.u.length)return;H.r.push(JSON.stringify(S));S=JSON.parse(H.u.pop());afterLoad();save();renderAll()}
-function redo(){if(!H.r.length)return;H.u.push(JSON.stringify(S));S=JSON.parse(H.r.pop());afterLoad();save();renderAll()}
+function save(){try{localStorage.setItem(LS,stateJSON())}catch(e){}}
+function mut(fn){const b=JSON.stringify(S);let res;try{res=fn();syncNet()}catch(err){S=JSON.parse(b);toast(err.message||String(err));return false}const a=JSON.stringify(S);if(b!==a){H.u.push(b);if(H.u.length>300)H.u.shift();H.r=[]}save();renderAll();return res===undefined?true:res}
+const netSig=()=>[JSON.stringify(getNet('3')),JSON.stringify(getNet('2'))];
+function histStep(from,to,word){if(!from.length)return;const a=netSig();to.push(JSON.stringify(S));S=JSON.parse(from.pop());afterLoad();save();renderAll();
+ const b=netSig(),ch3=a[0]!==b[0],ch2=a[1]!==b[1],vis=S.act;   // подсказать, если изменение было в сети, которой нет на экране
+ if(vis==='3'&&ch2&&!ch3&&S.sheet.mode==='flat')toast(word+' изменение в 2D-схеме');else if(vis==='2'&&ch3&&!ch2)toast(word+' изменение в 3D-модели')}
+function undo(){histStep(H.u,H.r,'Отменено')}
+function redo(){histStep(H.r,H.u,'Повторено')}
 // ---------- ui helpers ----------
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
 function ask(title,text,btns){return new Promise(res=>{$('#mT').textContent=title;$('#mP').textContent=text;const b=$('#mB');b.innerHTML='';
@@ -1144,7 +1157,7 @@ function fanChart(res){const F=res.fan,W=600,H=300,ml=58,mr=16,mt=14,mb=40,Qd=re
  return`<svg class="fchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Характеристики вентилятора и сети">${g}</svg><div class="lgd"><span><i class="l1"></i>сеть P = ${P0(res.pBase)}·(Q/${P0(Qd)})²</span>${F?`<span><i class="l2"></i>${esc(f.name)}, ${fmt(f.kw,1)} кВт${f.wrpm?', '+f.wrpm+' об/мин':''} (пунктир — вне рабочего участка)</span>`:''}<span><b class="mk">+</b>требуется ${P0(Qd)} м³/ч · ${P0(Pd)} Па</span>${F&&F.Qo?`<span><b class="mk o">●</b>рабочая точка ${P0(F.Qo)} м³/ч · ${P0(F.Po)} Па</span>`:''}</div>`}
 
 function calcHTML(res,pr){const cs=res.cs,F=res.fan,o=U.cOpen||(U.cOpen={}),btn=(a,v,t,cls='btn')=>pr?'':`<button class="${cls}" data-ca="${a}" data-v="${esc(v??'')}">${t}</button>`,go=(id,t)=>id&&!pr?`<button class="lnk" data-ca="go" data-v="${esc(id)}">${t}</button>`:t;
- const st=S.sheet.stamp;let h=`<div class="ch"><div><h2>Аэродинамический расчёт сети</h2><p>${pr?esc([st.code,st.obj,st.title].filter(Boolean).join(' · '))+' · ':''}по 3D-модели: длины труб, углы отводов и тройников, уклоны · метод АСПИРА</p></div>${pr?'':`<div class="row">${btn('print','','Печать / PDF')}${btn('html','','Отчёт HTML')}${btn('csv','','Таблицы CSV')}</div>`}</div>`;
+ const st=S.sheet.stamp;let h=`<div class="ch"><div><h2>Аэродинамический расчёт сети</h2><p>${pr?esc([st.code,st.obj,st.title].filter(Boolean).join(' · '))+' · ':''}по 3D-модели: длины труб, углы отводов и тройников, уклоны · метод АСПИРА${S.sheet.mode==='flat'?' · 2D-схема ведётся отдельно и в расчёт не входит':''}</p></div>${pr?'':`<div class="row">${btn('print','','Печать / PDF')}${btn('html','','Отчёт HTML')}${btn('csv','','Таблицы CSV')}</div>`}</div>`;
  const crit=res.crit,cs0=crit&&crit.src;
  h+=`<div class="kpis"><div><span>Расход вентилятора</span><b>${res.qFan?P0(res.qFan):'—'} <small>м³/ч</small></b><em>${cs.leak?`отсосы ${P0(res.qSrc)} + подсосы ${P1(cs.leak)}%`:'сумма отсосов'}</em></div>
  <div><span>Всасывание · критический путь</span><b>${P0(res.pSuc)} <small>Па</small></b><em>${cs0?'от отсоса '+esc(cs0.pos||code(cs0.id))+(cs0.name?' · '+esc(cs0.name):''):'—'}</em></div>
@@ -1224,7 +1237,7 @@ async function calcAct(a,v){
   if(t.dataset.cy){const e=byId(t.dataset.cy);mut(()=>{if(!e)return;e.cat=t.value;const cy=cycById(t.value);if(cy)e.model=cy.name})}})}
 
 // ================= app: selection, toolbar, inspector, gestures =================
-const U={view:'d2',sel:'',tgt:{id:'fan',port:'in'},pt:'el',z:2,tx:0,ty:0,grid:true,lblD:true,fitted:false};
+const U={netSel:{},view:'d2',sel:'',tgt:{id:'fan',port:'in'},pt:'el',z:2,tx:0,ty:0,grid:true,lblD:true,fitted:false};
 const IC={duct:'<path d="M2 9h20M2 15h20M6 7v10M18 7v10"/>',bend:'<path d="M4 21V13a9 9 0 0 1 9-9h8M10 21v-8a3 3 0 0 1 3-3h8"/>',tee:'<path d="M2 9h20M2 15h7v7M22 15h-7v7"/>',
  damper:'<path d="M2 12h6M16 12h6"/><circle cx="12" cy="12" r="4"/><path d="M8.6 15.4l6.8-6.8"/>',source:'<rect x="3" y="14" width="18" height="7" rx="1"/><path d="M7 14l3-5h4l3 5M12 9V2"/>',
  cyclone:'<path d="M7 3h10v7l-3.5 8h-3L7 10zM7 10h10M7 4H3v4h4M10.5 18v3M13.5 18v3"/>',filter:'<path d="M5 3h14v13H5zM5 16l5 5h4l5-5M9 6.5v6.5M12 6.5v6.5M15 6.5v6.5"/>',
@@ -1318,7 +1331,7 @@ function netTab(){const C=compile(),kids=C.kids;let t='';const row=(e,depth)=>{c
  return SECh('Элементы сети',`<div class="tree">${t}</div>`)+SECh('Расчётные участки',C.secs.length?`<table class="st"><thead><tr><th>№</th><th>Q, м³/ч</th><th>⌀, мм</th><th>l, м</th><th>v, м/с</th></tr></thead><tbody>${secs}</tbody></table><div class="row"><button class="btn" data-a="autoall">Все диаметры — авто</button></div>`:'<p class="empty">Участки появятся, когда ветви закончатся отсосами.</p>')
   +SECh('Подбор диаметров',`<p class="note">Стандартный диаметр со скоростью ближе к целевой. Нижняя граница зависит от уклона труб участка в 3D: для элеваторов горизонтальные и наклонные — не менее 18 м/с, вертикальные и наклонные более 60° — не менее 12 м/с (п. 4.10 «Указаний по проектированию аспирационных установок»).</p>`+FL('Пологие — уклон менее',NF('set.ang',S.set.ang??60,'°'))+FL('Пологие, не менее',NF('set.vFlat',S.set.vFlat??18,'м/с'))+FL('Крутые и вертикальные, не менее',NF('set.vmin',S.set.vmin,'м/с'))+FL('Верхняя граница',NF('set.vmax',S.set.vmax,'м/с'))+FL('Целевая',NF('set.target',S.set.target,'м/с')))}
 function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"><input type="checkbox" data-f="${k}"${v?' checked':''}>${esc(l)}</label>`,N=LAST2?LAST2.N:0;
- return SECh('Лист',FL('Формат',SLF('sh.fmt',sh.fmt,Object.keys(FORMATS)))+FL('Ориентация',SLF('sh.orient',sh.orient,[['L','Альбомная'],['P','Книжная']]))+FL('Построение 2D',SLF('sh.mode',sh.mode||'proj',[['proj','Вид 3D-модели'],['flat','Отдельно от 3D (развёртка)']]))+(sh.mode==='flat'?'':FL('Проекция',SLF('sh.proj',sh.proj,[['iso','Фронтальная изометрия'],['dim','Фронтальная диметрия'],['front','Фасад (без глубины)'],['top','План (сверху)']])))
+ return SECh('Лист',FL('Формат',SLF('sh.fmt',sh.fmt,Object.keys(FORMATS)))+FL('Ориентация',SLF('sh.orient',sh.orient,[['L','Альбомная'],['P','Книжная']]))+FL('Построение 2D',SLF('sh.mode',sh.mode||'proj',[['proj','Вид 3D-модели'],['flat','Отдельно от 3D (своя сеть)']]))+(sh.mode==='flat'?'':FL('Проекция',SLF('sh.proj',sh.proj,[['iso','Фронтальная изометрия'],['dim','Фронтальная диметрия'],['front','Фасад (без глубины)'],['top','План (сверху)']])))
   +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...SCALES.map(x=>[x,'1:'+x])]))+(LAST2&&LAST2.over?`<div class="warn">При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.</div>`:'')+`<p class="note">Длины труб — в масштабе, условные обозначения оборудования — без масштаба (ГОСТ 21.205). Схема — во фронтальной изометрии по ГОСТ 2.317 и ГОСТ 21.602.</p>`)
   +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.showSec',sh.showSec,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
   +SECh('Положение схемы',`<p class="note">Перетащите вентилятор на схеме — вся сеть сдвинется по листу (схема не выходит за рамку).</p><div class="row"><button class="btn" data-a="center2"${sh.off&&(sh.off.x||sh.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
@@ -1326,8 +1339,14 @@ function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"
   +SECh('Основная надпись',FL('Обозначение',TF('st.code',st.code))+FL('Объект',TF('st.obj',st.obj,'Элеватор …'))+FL('Наименование',TF('st.title',st.title))+FL('Стадия',TF('st.stage',st.stage))+FL('Лист',TF('st.sheet',st.sheet))+FL('Листов',TF('st.sheets',st.sheets))+FL('Организация',TF('st.org',st.org))+FL('Разработал',TF('st.dev',st.dev,'Фамилия'))+FL('Проверил',TF('st.chk',st.chk,'Фамилия'))+FL('Н. контроль',TF('st.nctr',st.nctr,'Фамилия'))+FL('Утвердил',TF('st.appr',st.appr,'Фамилия'))+FL('Дата',TF('st.date',st.date)))}
 function renderPanels(){$$('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.pt===U.pt));const body=$('#pBody'),top=body.scrollTop;body.innerHTML=U.pt==='el'?inspector():U.pt==='net'?netTab():sheetTab();if(U.pt!=='el')body.scrollTop=top;addbar()}
 renderAll=()=>{if(U.view==='calc'){renderCalc();return}if(U.view==='d2')render2();else build3();renderPanels();toggles()};
-afterLoad=()=>{const b=blankState();S.fan=Object.assign(b.fan,S.fan||{});S.set=Object.assign(b.set,S.set||{});S.calc=Object.assign(b.calc,S.calc||{});S.sheet=Object.assign(b.sheet,S.sheet||{});S.sheet.stamp=Object.assign(b.sheet.stamp,S.sheet.stamp||{});S.els=Array.isArray(S.els)?S.els:[];
- if(U.sel&&U.sel!=='fan'&&!byId(U.sel))U.sel='';if(U.tgt.id!=='fan'&&!byId(U.tgt.id))U.tgt={id:'fan',port:'in'}};
+afterLoad=()=>{const b=blankState();S.fan=Object.assign(b.fan,S.fan||{});if(S.act!=='2')S.act='3';if(S.alt){S.alt.fan=Object.assign(blankState().fan,S.alt.fan||{});S.alt.els=Array.isArray(S.alt.els)?S.alt.els:[]}else S.alt=null;S.set=Object.assign(b.set,S.set||{});S.calc=Object.assign(b.calc,S.calc||{});S.sheet=Object.assign(b.sheet,S.sheet||{});S.sheet.stamp=Object.assign(b.sheet.stamp,S.sheet.stamp||{});S.els=Array.isArray(S.els)?S.els:[];
+ syncNet();if(U.sel&&U.sel!=='fan'&&!byId(U.sel))U.sel='';if(U.tgt.id!=='fan'&&!byId(U.tgt.id))U.tgt={id:'fan',port:'in'}};
+// на вкладке «Схема» в режиме «2D отдельно» на экране 2D-схема, во всех остальных случаях — 3D-модель
+function syncNet(){if(S.act!=='2')S.act='3';
+ if(S.sheet.mode==='flat'&&!(S.act==='2'||S.alt))S.alt=cloneNet({fan:S.fan,els:S.els});   // 2D-схема рождается копией 3D
+ const k=U.view==='d2'&&S.sheet.mode==='flat'?'2':'3';if(S.act===k)return;
+ U.netSel[S.act]={sel:U.sel,tgt:U.tgt};swapRaw();const r=U.netSel[k]||{};
+ U.sel=r.sel&&(r.sel==='fan'||byId(r.sel))?r.sel:'';U.tgt=r.tgt&&(r.tgt.id==='fan'||byId(r.tgt.id))?r.tgt:nextOpen()}
 // ---------- field edits ----------
 function applyF(k,el){const[o,key]=k.split('.'),val=el.type==='checkbox'?el.checked:el.value,v=num(val),id=U.sel,e=byId(id);
  if(o==='u'){U[key]=el.checked;renderAll();return}
@@ -1393,12 +1412,13 @@ $('#zIn').onclick=()=>{const r=svg2.getBoundingClientRect();zoomAt2(1.3,r.width/
 const LINK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',UNLINK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-3-6.8M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 3 6.8M4 4l16 16"/></svg>';
 function toggles(){const fl=S.sheet.mode==='flat';
  $$('.btn.indep').forEach(b=>{b.setAttribute('aria-pressed',fl?'true':'false');b.innerHTML=(fl?UNLINK:LINK)+`<span>${fl?'2D отдельно от 3D':'2D = вид 3D'}</span>`})}
-$$('.btn.indep').forEach(b=>b.onclick=()=>{const fl=S.sheet.mode!=='flat';mut(()=>{S.sheet.mode=fl?'flat':'proj'});toast(fl?'2D строится отдельно: повороты в плоскости листа, свои стороны у отводов и тройников. 3D не меняется.':'2D снова показывает 3D-модель во фронтальной изометрии.')});
+$$('.btn.indep').forEach(b=>b.onclick=()=>{const fl=S.sheet.mode!=='flat',had=!!(S.act==='2'||S.alt);mut(()=>{S.sheet.mode=fl?'flat':'proj'});
+ toast(fl?(had?'2D-схема снова отдельная: открыта ваша 2D-сеть. Правки и удаление в ней не трогают 3D-модель.':'2D-схема стала отдельной сетью (скопирована из 3D). Правки и удаление в 2D не трогают 3D-модель и расчёт.'):'2D снова показывает 3D-модель. Отдельная 2D-схема сохранена и вернётся при переключении.')})
 function ensureVisible2(id){if(U.view!=='d2'||!LAST2||!id)return;const L=LAST2.L;let pts=null;if(id==='fan'){const f=L.sym.find(x=>x.type==='fan');pts=f?[V(f.x,f.y)]:null}else{const r=L.el[id];pts=r?(r.sym?[V(r.sym.x,r.sym.y)]:r.pts):null}if(!pts||!pts.length)return;
  const rc=svg2.getBoundingClientRect(),m=40,sx=p=>(p.x+L.shift.x)*U.z+U.tx,sy=p=>(p.y+L.shift.y)*U.z+U.ty;const xs=pts.map(sx),ys=pts.map(sy);
  if(Math.max(...xs)<m||Math.min(...xs)>rc.width-m||Math.max(...ys)<m||Math.min(...ys)>rc.height-m){const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;U.tx+=rc.width/2-cx;U.ty+=rc.height/2-cy;view2()}}
 // ---------- views, night mode, keyboard ----------
-function setView(v,noHash){U.view=v;document.body.dataset.view=v;$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));$('#v2').hidden=v!=='d2';$('#v3').hidden=v!=='d3';$('#vc').hidden=v!=='calc';
+function setView(v,noHash){U.view=v;syncNet();document.body.dataset.view=v;$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));$('#v2').hidden=v!=='d2';$('#v3').hidden=v!=='d3';$('#vc').hidden=v!=='calc';
  if(v==='calc'){renderCalc();$('#vc').scrollTop=0}else if(v==='d3'){if(glInit()){build3();if(!R3.fit){R3.fit=1;cam3('iso')}}}else{render2();if(!U.fitted){U.fitted=1;fit2()}}
  if(v!=='calc'){renderPanels();toggles()}if(!noHash){try{history.replaceState(null,'','#'+(v==='d3'?'model-3d':v==='calc'?'calc':'scheme-2d'))}catch(e){}}}
 $$('.tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
@@ -1412,7 +1432,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#xModal').hid
  if((ev.key==='Delete'||ev.key==='Backspace')&&U.sel&&U.view!=='calc'){ev.preventDefault();delSel();return}if(ev.key==='Escape'&&U.sel){U.sel='';renderAll()}});
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
 // ---------- file & export ----------
-function saveProject(){saveFile(safeName(S.sheet.stamp.title||'аспирация')+'.json',new Blob([JSON.stringify(S,null,1)],{type:'application/json'}))}
+function saveProject(){saveFile(safeName(S.sheet.stamp.title||'аспирация')+'.json',new Blob([stateJSON(1)],{type:'application/json'}))}
 $('#fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.els)||!j.fan)throw 0;mut(()=>{S=j;afterLoad()});U.sel='';U.tgt=nextOpen();fit2();if(GL.ok)cam3('iso');renderAll();toast('Проект открыт: '+f.name)}catch(e){toast('Это не файл проекта АспираCAD')}};
 let busy=false;
 function exportDialog(kind){const m=$('#xModal');$('#xT').textContent=kind==='png'?'Изображение листа (PNG)':kind==='pdf'?'Лист в PDF':'Печать листа';$('#xGo').textContent=kind==='png'?'Скачать PNG':kind==='pdf'?'Скачать PDF':'Печать';
@@ -1435,10 +1455,18 @@ $('#bPdf2').onclick=()=>exportDo('pdf');$('#bPrint2').onclick=()=>exportDo('prin
 $('#bMenu').onclick=ev=>{ev.stopPropagation();$('#menu').classList.toggle('open')};
 document.addEventListener('click',ev=>{if(!ev.target.closest('#menu'))$('#menu').classList.remove('open')});
 $('#menu .pop').addEventListener('click',async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;$('#menu').classList.remove('open');const m=b.dataset.m;
- if(m==='new'){if(await ask('Новый проект?','Схема будет очищена. Сохраните проект в файл, если он нужен. Отменить можно кнопкой «Отменить».',[{t:'Отмена',v:0},{t:'Очистить',v:1,pri:1}])){mut(()=>{const k=S.sheet.stamp;S=blankState();Object.assign(S.sheet.stamp,{org:k.org,dev:k.dev,chk:k.chk,nctr:k.nctr,appr:k.appr})});U.sel='';U.tgt={id:'fan',port:'in'};fit2();if(GL.ok)cam3('iso');renderAll()}}
- else if(m==='open')$('#fileIn').click();else if(m==='save')saveProject();else if(m==='csv')csv3();
+ if(m==='new'){const sep=S.sheet.mode==='flat',v=await ask('Что очистить?',(sep?'2D-схема и 3D-модель — отдельные сети: очистка одной не трогает другую.':'Сейчас 2D-схема показывает 3D-модель. Если очистить только одну часть, 2D-схема станет отдельной сетью.')+' Расчёт идёт по 3D-модели. Отменить очистку можно кнопкой «Отменить».',[{t:'Отмена',v:0},{t:'Только 2D-схему',v:'2'},{t:'Только 3D-модель',v:'3'},{t:'Всё',v:'all',pri:1}]);if(v)clearDoc(v)}
+ else if(m==='copy32'){if(await ask('2D-схема = копия 3D-модели?','Отдельная 2D-схема будет заменена копией текущей 3D-модели. 3D-модель не изменится. Отменить можно кнопкой «Отменить».',[{t:'Отмена',v:0},{t:'Заменить',v:1,pri:1}])){mut(()=>{S.sheet.mode='flat';setNet('2',cloneNet(getNet('3')))});U.netSel['2']=null;if(U.view==='d2'){U.sel='';U.tgt=nextOpen();fit2()}renderAll();toast('2D-схема заменена копией 3D-модели')}}
+ else if(m==='open')$('#fileIn').click();else if(m==='save')saveProject();else if(m==='csv')withNet('3',csv3);
  else if(m==='demo'){if(!S.els.length||await ask('Открыть пример?','Текущая схема будет заменена примером. Отменить можно кнопкой «Отменить».',[{t:'Отмена',v:0},{t:'Открыть',v:1,pri:1}])){mut(()=>demo());U.sel='';U.tgt=nextOpen();fit2();if(GL.ok)cam3('iso');renderAll()}}
  else exportDo(m)});
+function clearDoc(w){mut(()=>{
+  if(w==='all'){const k=S.sheet.stamp,mode=S.sheet.mode;S=blankState();Object.assign(S.sheet.stamp,{org:k.org,dev:k.dev,chk:k.chk,nctr:k.nctr,appr:k.appr});S.sheet.mode=mode;S.alt=mode==='flat'?blankNet():null}
+  else if(w==='2'){S.sheet.mode='flat';setNet('2',blankNet());Object.assign(S.sheet,{off:null,specPos:null,secPos:null})}
+  else{if(S.sheet.mode!=='flat'){const c=cloneNet(getNet('3'));S.sheet.mode='flat';setNet('2',c)}setNet('3',blankNet())}});
+ for(const k of w==='all'?['2','3']:[w])U.netSel[k]=null;
+ if(w==='all'||S.act===w){U.sel='';U.tgt={id:'fan',port:'in'}}
+ fit2();if(GL.ok&&w!=='2')cam3('iso');renderAll();toast(w==='all'?'Проект очищен':w==='2'?'2D-схема очищена, 3D-модель не тронута':'3D-модель очищена, 2D-схема не тронута')}
 for(const k in MODELS)$('#dl-'+k).innerHTML=MODELS[k].map(m=>`<option value="${esc(m)}">`).join('');
 // ---------- example: built with the same "+" steps ----------
 function demo(){S=blankState();Object.assign(S.fan,{y:15,q:'',p:'2200',n:'4',rpm:'2850'});Object.assign(S.sheet.stamp,{obj:'Элеватор. Рабочее здание',title:'Схема аспирационной сети А-1'});
