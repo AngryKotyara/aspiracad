@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.3',APP_BUILD=11;
+<script>var APP_VER='1.7.4',APP_BUILD=12;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -32,7 +32,7 @@ LAYOUT: шапка с вкладками и отменой, строка «Вс�
 :root[data-night="1"]{color-scheme:dark;--wk:#0b0d0f;--pn:#111417;--pn2:#171b1f;--ln:#262c32;--ink:#c9d0d6;--mut:#7f8a94;--acc:#ff6a3d;--acc2:#3a1d12;--on:#c9d0d6;--onink:#0b0d0f;--g1:#101316;--g2:#07090a;--fld:#0b0d0f;--sheet:#14181c;--sk:#b9c2c9}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--pn);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--pn);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);height:100dvh;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -228,7 +228,7 @@ table.ct tr.dt td{background:var(--pn2);white-space:normal;text-align:left;paddi
 .rep .kpis>div,.rep .eqc,.rep .fchart,.rep tr{break-inside:avoid}.rep .tw{overflow:visible;border:0}.rep .cw,.lightrep .cw{max-width:none;padding:0}
 </style>
 <style>
-body[data-view=calc]{grid-template-rows:auto minmax(0,1fr)}
+body[data-view=calc]{grid-template-rows:auto auto minmax(0,1fr)}
 body[data-view=calc] .addbar,body[data-view=calc] .panel,body[data-view=calc] .hide-m{display:none!important}
 body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
 /* settings + cloud update */
@@ -246,9 +246,22 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
 .mbox.set>.row{justify-content:flex-end;margin-top:10px}
 .updbar{position:fixed;left:50%;top:140px;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:8px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:6px 6px 6px 14px;box-shadow:0 6px 24px #0004;max-width:calc(100vw - 24px);font-size:14px}
 .updbar[hidden]{display:none}.updbar span{min-width:0}
+/* document tabs */
+.docbar{display:flex;align-items:flex-end;gap:2px;padding:4px 8px 0;background:var(--pn2);border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none;min-height:38px}
+.docbar::-webkit-scrollbar{display:none}
+.docbar .dt{display:flex;align-items:center;gap:2px;max-width:240px;min-width:0;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:transparent;color:var(--mut);flex:0 0 auto}
+.docbar .dt.on{background:var(--pn);border-color:var(--ln);color:var(--ink);margin-bottom:-1px;padding-bottom:1px}
+.docbar .dt>button{border:0;background:none;color:inherit;font:inherit}
+.docbar .dn{display:flex;align-items:baseline;gap:6px;padding:7px 4px 7px 12px;min-height:34px;font-weight:600;white-space:nowrap;min-width:0;overflow:hidden;cursor:pointer}
+.docbar .dn small{font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.docbar .dx{width:30px;height:30px;border-radius:7px;font-size:17px;line-height:1;cursor:pointer;opacity:.75}
+.docbar .dx:hover,.docbar .dx:focus-visible{background:var(--pn2);opacity:1}
+.docbar .dadd{border:0;background:none;color:var(--mut);font-size:20px;line-height:1;width:36px;height:32px;border-radius:8px;cursor:pointer;flex:0 0 auto;margin-bottom:2px}
+.docbar .dadd:hover,.docbar .dadd:focus-visible{background:var(--pn);color:var(--ink)}
 </style>
 </head>
 <body>
+<nav class="docbar" id="docBar" aria-label="Документы"></nav>
 <header class="top">
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--on)"/><circle cx="14" cy="18" r="7" fill="none" stroke="var(--onink)" stroke-width="2.2"/><path d="M14 11h11v5h-4" fill="none" stroke="var(--onink)" stroke-width="2.2"/><circle cx="14" cy="18" r="2" fill="var(--acc)"/></svg><b>Аспира<span>CAD</span></b></div>
  <nav class="tabs" role="tablist"><button data-view="d2" class="on" role="tab">Схема</button><button data-view="d3" role="tab">3D-модель</button><button data-view="calc" role="tab">Расчёт</button></nav>
@@ -353,8 +366,15 @@ const nid=()=>{let n=1;const ids=new Set(S.els.map(e=>e.id));while(ids.has('e'+n
 const H={u:[],r:[]};
 let renderAll=()=>{};
 let afterLoad=()=>{};
-const LS='aspcad.v2';
-function save(){try{localStorage.setItem(LS,stateJSON())}catch(e){}}
+// ---------- несколько документов: реестр вкладок; документ 1 хранится по старому ключу (его видят и прежние версии) ----------
+const docKey=id=>id==='d1'?'aspcad.v2':'aspcad.v2.'+id;
+let DOCS=(()=>{try{const d=JSON.parse(localStorage.getItem('aspcad.docs')||'null');if(d&&Array.isArray(d.list)&&d.list.length&&d.list.every(x=>x&&x.id))return d}catch(e){}return{list:[{id:'d1',n:1}],cur:'d1'}})();
+if(!DOCS.list.some(x=>x.id===DOCS.cur))DOCS.cur=DOCS.list[0].id;
+let LS=docKey(DOCS.cur);
+function saveDocs(){try{localStorage.setItem('aspcad.docs',JSON.stringify(DOCS))}catch(e){}}
+function save(){try{localStorage.setItem(LS,stateJSON())}catch(e){}
+ const d=DOCS.list.find(x=>x.id===DOCS.cur),t0=String((S.sheet&&S.sheet.stamp&&S.sheet.stamp.title)||'').trim(),t=t0===blankState().sheet.stamp.title?'':t0;   // стандартное название не показываем
+if(d&&(d.t||'')!==t){d.t=t;saveDocs();if(typeof renderDocBar==='function')renderDocBar()}}
 function mut(fn){const b=JSON.stringify(S);let res;try{res=fn();syncNet()}catch(err){S=JSON.parse(b);toast(err.message||String(err));return false}const a=JSON.stringify(S);if(b!==a){H.u.push(b);if(H.u.length>300)H.u.shift();H.r=[]}save();renderAll();return res===undefined?true:res}
 const netSig=()=>[JSON.stringify(getNet('3')),JSON.stringify(getNet('2'))];
 function histStep(from,to,word){if(!from.length)return;const a=netSig();to.push(JSON.stringify(S));S=JSON.parse(from.pop());afterLoad();save();renderAll();
@@ -547,7 +567,7 @@ function arcTurn(P,t,dst,R,mid){const pts=[P],angs=[],d=norm(dst);let cur=norm(t
 function geometry(C){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dOf(id)/1000;
  const fanE={type:'fan',x:+F.x||0,y:+F.y||0,z:+F.z||0,rot:FANROT[F.dir]??90,size:1};G.fan=fanE;
  const visit=(owner,port,P,f,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t:f.t});return}
-  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t:f.t,D};G.el[e.id]=g;
+  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t:f.t,D,f};G.el[e.id]=g;
   if(e.type==='duct'){const b=add(P,mul(f.t,Math.max(0,num(e.len)||0)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='bend'){const a=clamp(num(e.ang)||0,0,180),R=D*bendRD(e,D*1000),n=bendNormal(f,e),steps=Math.max(2,Math.ceil(a/6)),pts=[];
    for(let i=0;i<=steps;i++){const s=a*i/steps*D2R;pts.push(add(add(P,mul(f.t,R*Math.sin(s))),mul(n,R*(1-Math.cos(s)))))}
@@ -598,6 +618,49 @@ function geometryFlat(C){const G3=geometry(C),G={el:{},ports:[],eqs:[],flat:true
    const ar=arcTurn(P,t,wi,D*1.5,up);Object.assign(g,{b:ar.end,pts:ar.pts,arcs:ar.angs,tOut:up,tIn:wi,out:true});visit(e.id,'in',ar.end,up,depth+1)}
   else if(e.type==='cyclone'||e.type==='filter'){const g3=G3.el[e.id],side=e.m2||(g3&&g3.tOut&&g3.tOut.x>.3?'r':'l'),w=side==='r'?V(1,0,0):V(-1,0,0);g.m2=side;const ar=arcDown(P,t,D*1.5,w);Object.assign(g,{b:ar.end,pts:ar.pts,arcs:ar.angs,tOut:w});visit(e.id,'in',ar.end,w,depth+1)}};
  visit('fan','in',G.fanInP,hin,0);visit('fan','out',G.fanOutP,hout,0);return G}
+// ---------- смена стороны: всё, что за элементом, отражается вместе с ним ----------
+// edit() меняет сторону элемента X. Для каждого выхода X, направление которого изменилось, строится зеркало (Хаусхолдер,
+// w = норм(dстар − dнов)); затем каждый следующий отвод, тройник, циклон подбирается так, чтобы его выходы стали зеркальными
+// старым. Относительные элементы обычно получают обратную сторону, абсолютные — отражённое направление.
+const KIDP=['in','main','branch'],kidsOf=id=>KIDP.map(p=>childAt(id,p)).filter(Boolean);
+const mirV=(d,w)=>d&&sub(d,mul(w,2*dot(d,w))),angE=(a,b)=>a&&b?Math.acos(clamp(dot(norm(a),norm(b)),-1,1))*R2D:0;
+function bendOut3(f,e){const a=clamp(num(e.ang)||0,0,180);return a>.01?turnF(f,bendNormal(f,e),a*D2R).t:f.t}
+function teeBr3(f,e){return turnF(f,branchNormal(f,e),clamp(num(e.ang)||45,10,90)*D2R).t}
+function rollFor(f,e,target){const base=bendNormal(f,{...e,roll:0}),tp=sub(target,mul(f.t,dot(target,f.t)));if(len(tp)<1e-6)return null;
+ const n=norm(tp),ang=Math.atan2(dot(cross(base,n),f.t),dot(base,n))*R2D;return Math.round(ang*10)/10}
+function mirFit3(e,g,old,w){const f=g.f;if(!f)return null;
+ if(e.type==='bend'){const T=mirV(old.tOut,w),s=+e.sense||1,r=num(e.roll)||0,c=[{},{sense:-s}];
+  if(r)c.push({roll:-r},{roll:-r,sense:-s});
+  if(e.plane==='world-up'||e.plane==='world-down'){const o=e.plane==='world-up'?'world-down':'world-up';c.push({plane:o},{plane:o,sense:-s})}
+  if(e.plane==='abs')for(const k in DIRS)c.push({to:k});
+  if(e.plane!=='abs'){const rr=rollFor(f,e,T);if(rr!=null)c.push({roll:rr})}
+  let best=null,be=1e9;for(const p of c){const er=angE(bendOut3(f,{...e,...p}),T);if(er<be-1e-6){be=er;best=p}}return be<1?best:null}
+ if(e.type==='tee'){const T=mirV(old.tb,w),s=+e.sense||-1,sw={left:'right',right:'left',up:'down',down:'up'},c=[{},{sense:-s}];
+  if(e.bdir)c.push({bdir:sw[e.bdir]||e.bdir},{bdir:sw[e.bdir]||e.bdir,sense:-s});
+  c.push({plane:e.plane==='horizontal'?'vertical':'horizontal'},{plane:e.plane==='horizontal'?'vertical':'horizontal',sense:-s});
+  for(const b of['left','right','up','down',''])c.push({bdir:b},{bdir:b,sense:-s});
+  let best=null,be=1e9;for(const p of c){const er=angE(teeBr3(f,{...e,...p}),T);if(er<be-1e-6){be=er;best=p}}return be<1?best:null}
+ if((e.type==='cyclone'||e.type==='filter')&&e.rot!=null&&e.rot!==''&&e.rot!=='auto'){
+  if(g.out&&old.tIn){const wi=mirV(old.tIn,w);return{rot:Math.round(Math.atan2(-wi.z,wi.x)*R2D*10)/10}}
+  if(!g.out&&old.tOut){const o=mirV(old.tOut,w);return{rot:Math.round(Math.atan2(o.z,-o.x)*R2D*10)/10}}}
+ return null}
+function mirFit2(e,g,old,w){if(e.type==='bend'||e.type==='tee'){const tee=e.type==='tee',T=mirV(tee?old.tb:old.tOut,w),a=tee?clamp(num(e.ang)||45,10,90):clamp(old.a2??g.a2??num(e.ang)??0,0,180);
+  const out=s=>{const c=Math.cos(s*a*D2R),sn=Math.sin(s*a*D2R),t=g.t;return V(t.x*c+t.y*sn,-t.x*sn+t.y*c,0)},e1=angE(out(1),T),e2=angE(out(-1),T),s=e1<=e2?1:-1;
+  if(Math.min(e1,e2)>=1)return null;const p={};if(s!==g.s2)p.s2=s;
+  if(!tee&&Math.abs((g.a2??a)-a)>.05)p.a2=Math.round(a*100)/100;   // угол на листе был взят из проекции 3D — закрепить прежний
+  return Object.keys(p).length?p:null}
+ if(e.type==='cyclone'||e.type==='filter'){const d=mirV(g.out?old.tIn:old.tOut,w);if(!d)return null;const want=g.out?(d.x<0?'r':'l'):(d.x>0?'r':'l');return want!==g.m2?{m2:want}:null}
+ return null}
+function mirrorPass(xId,G0,geo,fit){let G=geo(),n=0;const x0=G0.el[xId],x1=G.el[xId];if(!x0||!x1)return 0;
+ const ports=[];const chk=(port,d0,d1)=>{if(d0&&d1&&angE(d0,d1)>.5)ports.push({port,w:norm(sub(norm(d0),norm(d1)))})};
+ if(x1.type==='tee'){chk('branch',x0.tb,x1.tb);chk('main',x0.tOut,x1.tOut)}else chk('in',x0.tOut,x1.tOut);
+ for(const{port,w}of ports){const q=[childAt(xId,port)].filter(Boolean),seen=new Set();
+  while(q.length){const e=q.shift();if(seen.has(e.id))continue;seen.add(e.id);const g=G.el[e.id],old=G0.el[e.id];
+   if(g&&old){const p=fit(e,g,old,w);if(p&&Object.keys(p).length){Object.assign(e,p);n++;G=geo()}}
+   q.push(...kidsOf(e.id))}}
+ return n}
+function mirrorFollow(xId,edit){const C=compile(),flat=S.sheet.mode==='flat'&&S.act==='2',G0=geometry(C),F0=flat?geometryFlat(C):null;
+ edit();const C1=compile();let n=mirrorPass(xId,G0,()=>geometry(C1),mirFit3);if(flat)n+=mirrorPass(xId,F0,()=>geometryFlat(C1),mirFit2);return n}
 function orientDuct(id,dir){const C=compile(),G=geometry(C),g=G.el[id],e=byId(id);if(!g||!e||e.type!=='duct')throw Error('Выберите прямой воздуховод.');
  const d=dirVec(dir),a=angDeg(g.t,d);if(a<.5)throw Error('Воздуховод уже идёт в этом направлении.');if(a>179.5)throw Error('Разворот на 180°: поставьте два отвода по 90°.');
  const b=makeElement('bend',e.parent);Object.assign(b,{ang:Math.round(a*100)/100,plane:'abs',to:dir,sense:1});S.els.push(b);e.parent={id:b.id,port:'in'};return b.id}
@@ -1291,6 +1354,7 @@ function bendRadHTML(e,C){const Dmm=C.dOf(e.id)||0,th=clamp(num(e.ang)||0,0,180)
   h+=`<p class="note">${b&&b.how!=='both'?`По одной длине радиус считается через угол ${fmt0(num(e.ang))}° и ⌀${Dmm}. По двум длинам точнее: R = (внешняя + внутренняя) / (2 × угол).`:'R = (внешняя + внутренняя) / (2 × угол в радианах), по оси трубы.'}</p>`}
  if(Dmm>0&&th>1e-3)h+=KVh('Радиус по оси',`${fmt0(R)} мм · ${fmt(rd,2)} D`)+KVh('Дуга по спинке / по горлу',`${arc(R+Dmm/2)} / ${arc(Math.max(0,R-Dmm/2))} мм`);
  return h}
+function mirToast(){const n=U.mirN||0;U.mirN=0;if(n>0)toast('Всё, что за элементом, отражено вместе с ним (изменено '+n+' '+(n%10===1&&n%100!==11?'элемент':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'элемента':'элементов')+')')}
 function inspector(){const C=compile(),G=geometry(C),id=U.sel;
  if(!id){const op=openPorts().filter(p=>sideOfPort(p)==='in');
   return`<div class="ih"><span class="badge">АС</span><div><h3>Начало построения</h3><p>От вентилятора к отсосам</p></div></div>`
@@ -1374,6 +1438,7 @@ function applyF(k,el){const[o,key]=k.split('.'),val=el.type==='checkbox'?el.chec
   else if(o==='secd'||o==='sec'){const sid=o==='secd'?key:compile().secOf[id]||(id==='fan'?'out':'');if(sid==='out'){S.fan.lockOut=val!=='auto';if(val!=='auto')S.fan.dOut=+val}else{const a=byId(sid);if(a){a.lock=val!=='auto';if(val!=='auto')a.d=+val}}}
   else if(o==='e'&&e){if(key==='dir'){if(val){const b=orientDuct(id,val);toast('Добавлен отвод '+code(b)+' — его угол и радиус можно изменить.')}}
    else if(key==='to'){if(val)bendTo(id,val)}
+   else if(key==='bdir'){const sw={left:'right',right:'left',up:'down',down:'up'};if(e.type==='tee'&&e.bdir&&sw[e.bdir]===val){U.mirN=mirrorFollow(id,()=>{e.bdir=val});setTimeout(mirToast,0)}else e.bdir=val}
    else if(key==='plane'){e.plane=val;if(val==='abs'&&!e.to)e.to='-y'}
    else if(key==='lm'||key==='lb'||key==='lbx'||key==='lbo'||key==='lbi'){const mode=key==='lbo'?'out':key==='lbi'?'in':key==='lm'?'':'axis';
      if(String(val).trim()===''){if(key==='lm')delete e.lm;else if((e.lbm||'axis')===mode){delete e.lb;delete e.lbm}}
@@ -1396,7 +1461,7 @@ function act(a,v){const id=U.sel,e=byId(id);
  if(a==='gocalc'){setView('calc');return}
  if(a==='center2'){mut(()=>{S.sheet.off=null});toast('Схема по центру листа');return}
  if(a==='autoall'){mut(()=>{S.els.forEach(x=>{delete x.lock});S.fan.lockOut=false});toast('Диаметры всех участков подбираются автоматически');return}
- if(!e)return;mut(()=>{if(a==='lenstep'){e.len=Math.max(0,Math.round(((num(e.len)||0)+(+v))*100)/100)}else if(a==='s2')e.s2=+v;else if(a==='reset2'){delete e.s2;delete e.a2}else if(a==='m2')e.m2=v;else if(a==='ang'){e.ang=+v;if(e.plane==='abs')e.plane='vertical'}else if(a==='tang')e.ang=+v;else if(a==='rd')e.rd=+v;else if(a==='rm'){const Dmm=compile().dOf(e.id)||0,th=clamp(num(e.ang)||0,0,180)*D2R;if(v==='len'){if(pvN(e.lo)==null&&pvN(e.li)==null&&Dmm>0&&th>1e-3){const R=(num(e.rd)||1.5)*Dmm;e.lo=Math.round((R+Dmm/2)*th);e.li=Math.round((R-Dmm/2)*th)}e.rm='len'}else{const r=bendRD(e,Dmm);e.rd=Math.round(r*100)/100;delete e.rm}}else if(a==='sense'){e.sense=+v;if(e.type==='bend'&&(e.plane==='abs'||e.plane==='world-up'||e.plane==='world-down'))e.plane='vertical';if(e.type==='tee')e.bdir='';if(e.type==='bend'&&!num(e.ang))e.ang=90}})}
+ if(!e)return;U.mirN=0;mut(()=>{if(a==='lenstep'){e.len=Math.max(0,Math.round(((num(e.len)||0)+(+v))*100)/100)}else if(a==='s2'){U.mirN=mirrorFollow(e.id,()=>{e.s2=+v})}else if(a==='reset2'){delete e.s2;delete e.a2}else if(a==='m2')e.m2=v;else if(a==='ang'){e.ang=+v;if(e.plane==='abs')e.plane='vertical'}else if(a==='tang')e.ang=+v;else if(a==='rd')e.rd=+v;else if(a==='rm'){const Dmm=compile().dOf(e.id)||0,th=clamp(num(e.ang)||0,0,180)*D2R;if(v==='len'){if(pvN(e.lo)==null&&pvN(e.li)==null&&Dmm>0&&th>1e-3){const R=(num(e.rd)||1.5)*Dmm;e.lo=Math.round((R+Dmm/2)*th);e.li=Math.round((R-Dmm/2)*th)}e.rm='len'}else{const r=bendRD(e,Dmm);e.rd=Math.round(r*100)/100;delete e.rm}}else if(a==='sense'){const ed=()=>{e.sense=+v;if(e.type==='bend'&&(e.plane==='abs'||e.plane==='world-up'||e.plane==='world-down'))e.plane='vertical';if(e.type==='tee')e.bdir='';if(e.type==='bend'&&!num(e.ang))e.ang=90};U.mirN=e.type==='tee'||e.type==='bend'?mirrorFollow(e.id,ed):(ed(),0)}});mirToast()}
 $('#addbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;if(b.dataset.why){toast(b.dataset.why);return}if(b.dataset.add)addEl(b.dataset.add);else if(b.dataset.a)act(b.dataset.a)});
 $('#pBody').addEventListener('change',ev=>{const el=ev.target.closest('[data-f]');if(el)applyF(el.dataset.f,el)});
 $('#pBody').addEventListener('click',ev=>{const pb=ev.target.closest('.pk-b');if(pb){pkToggle(pb.parentNode);return}const pv=ev.target.closest('[data-pkv]');if(pv){const k=pv.closest('.pk').dataset.pk;pkToggle(null);applyF(k,{type:'pick',value:pv.dataset.pkv});return}
@@ -1451,7 +1516,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#xModal').hid
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
 // ---------- file & export ----------
 function saveProject(){saveFile(safeName(S.sheet.stamp.title||'аспирация')+'.json',new Blob([stateJSON(1)],{type:'application/json'}))}
-$('#fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.els)||!j.fan)throw 0;mut(()=>{S=j;afterLoad()});U.sel='';U.tgt=nextOpen();fit2();if(GL.ok)cam3('iso');renderAll();toast('Проект открыт: '+f.name)}catch(e){toast('Это не файл проекта АспираCAD')}};
+$('#fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.els)||!j.fan)throw 0;if(S.els.length||(S.alt&&S.alt.els&&S.alt.els.length))docAdd(true);mut(()=>{S=j;afterLoad()});U.sel='';U.tgt=nextOpen();fit2();if(GL.ok)cam3('iso');renderAll();toast('Проект открыт: '+f.name)}catch(e){toast('Это не файл проекта АспираCAD')}};
 let busy=false;
 function exportDialog(kind){const m=$('#xModal');$('#xT').textContent=kind==='png'?'Изображение листа (PNG)':kind==='pdf'?'Лист в PDF':'Печать листа';$('#xGo').textContent=kind==='png'?'Скачать PNG':kind==='pdf'?'Скачать PDF':'Печать';
  const sh=S.sheet;$('#xSpec').checked=!!sh.spec;$('#xSec').checked=!!sh.secT;$('#xStamp').checked=sh.xStamp!==false;
@@ -1502,6 +1567,33 @@ try{const n=localStorage.getItem('aspcad.night');if(n==='1')setNight(true)}catch
 new ResizeObserver(()=>{if(U.view==='calc')return;if(U.view==='d2'){if(!U.fitted){U.fitted=1;fit2()}else view2()}else draw3()}).observe($('#stage'));
 if(APP){$('#fileIn').removeAttribute('accept');document.documentElement.dataset.app='1'}
 setView(hashView(),true);setTimeout(fit2,60);getDL();
+
+// ================= Вкладки документов: «Документ 1», «Документ 2»… =================
+// Каждый документ — отдельный проект в памяти приложения (ключ docKey(id)); у каждой вкладки своя история «Отменить».
+const DMEM={};   // в памяти: история и выделение каждой открытой вкладки
+function docLabel(d){return'Документ '+d.n}
+function renderDocBar(){const bar=$('#docBar');if(!bar)return;const one=DOCS.list.length<2;
+ bar.innerHTML=DOCS.list.map(d=>`<div class="dt${d.id===DOCS.cur?' on':''}" role="tab" aria-selected="${d.id===DOCS.cur}"><button class="dn" data-doc="${d.id}" title="${esc(docLabel(d)+(d.t?' — '+d.t:''))}">${esc(docLabel(d))}${d.t?`<small>${esc(d.t)}</small>`:''}</button>`
+  +(one?'':`<button class="dx" data-docx="${d.id}" aria-label="Закрыть ${esc(docLabel(d))}" title="Закрыть">×</button>`)+'</div>').join('')
+  +'<button class="dadd" id="docAdd" aria-label="Новый документ" title="Новый документ">+</button>';
+ const on=bar.querySelector('.dt.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+function docStash(){DMEM[DOCS.cur]={u:H.u,r:H.r,sel:U.sel,tgt:U.tgt,netSel:U.netSel}}
+function docLoad(id){DOCS.cur=id;LS=docKey(id);saveDocs();let j=null;try{j=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+ S=j&&Array.isArray(j.els)&&j.fan?j:blankState();const m=DMEM[id]||{};H.u=m.u||[];H.r=m.r||[];U.netSel=m.netSel||{};afterLoad();
+ U.sel=m.sel&&(m.sel==='fan'||byId(m.sel))?m.sel:'';U.tgt=m.tgt&&(m.tgt.id==='fan'||byId(m.tgt.id))?m.tgt:nextOpen();save()}
+function docSwitch(id){if(id===DOCS.cur||!DOCS.list.some(d=>d.id===id))return;save();docStash();docLoad(id);
+ U.fitted=0;fit2();if(GL.ok)cam3('iso');renderAll();renderDocBar()}
+function docAdd(quiet){save();docStash();const n=Math.max(0,...DOCS.list.map(d=>d.n||0))+1;let k=n,id;do{id='d'+k++}while(DOCS.list.some(d=>d.id===id));
+ try{localStorage.removeItem(docKey(id))}catch(e){}DOCS.list.push({id,n});docLoad(id);U.fitted=0;fit2();if(GL.ok)cam3('iso');renderAll();renderDocBar();
+ if(!quiet)toast(docLabel(DOCS.list[DOCS.list.length-1])+': новый пустой проект');return id}
+async function docClose(id){const d=DOCS.list.find(x=>x.id===id);if(!d||DOCS.list.length<2)return;
+ const v=await ask('Закрыть «'+docLabel(d)+'»?','Документ будет удалён из приложения вместе с его 2D-схемой и 3D-моделью. Если он ещё нужен, сначала сохраните его в файл.',[{t:'Отмена',v:0},{t:'Сохранить в файл',v:'save'},{t:'Закрыть',v:'close',pri:1}]);
+ if(!v)return;if(v==='save'){if(id!==DOCS.cur)docSwitch(id);saveProject();return}
+ const i=DOCS.list.indexOf(d),wasCur=id===DOCS.cur;if(wasCur)docStash();DOCS.list.splice(i,1);delete DMEM[id];try{localStorage.removeItem(docKey(id))}catch(e){}
+ if(wasCur){docLoad(DOCS.list[Math.max(0,i-1)].id);U.fitted=0;fit2();if(GL.ok)cam3('iso');renderAll()}else saveDocs();renderDocBar();toast('«'+docLabel(d)+'» закрыт')}
+$('#docBar').addEventListener('click',ev=>{const x=ev.target.closest('[data-docx]');if(x){docClose(x.dataset.docx);return}
+ const d=ev.target.closest('[data-doc]');if(d){docSwitch(d.dataset.doc);return}if(ev.target.closest('#docAdd'))docAdd()});
+saveDocs();renderDocBar();
 
 // ================= Настройки и облачное обновление =================
 // Сборка (index.html) скачивается с сервера, проверяется по SHA-256 и хранится в памяти приложения;
