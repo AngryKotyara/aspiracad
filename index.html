@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.0',APP_BUILD=8;
+<script>var APP_VER='1.7.1',APP_BUILD=9;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -1497,7 +1497,7 @@ function whenTxt(t){if(!t)return'ещё не было';const d=new Date(t),n=new
  return d.toDateString()===n.toDateString()?'сегодня в '+hm:z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' в '+hm}
 function otaState(man){const st=otaStored();if(st&&st.build>APP_BUILD&&(!man||st.build>=man.build))return'ready';if(!man)return'idle';
  if(man.build<=APP_BUILD)return'latest';if(man.minShell&&shellVer()<man.minShell)return'shell';return'avail'}
-async function otaCheck(silent){if(OTA.busy)return;if(!otaCan()){paintSet();return}
+async function otaCheck(silent){if(OTA.busy||OTA.restarting)return;if(silent&&(OTA.st==='ready'||!$('#sModal').hidden))return;if(!otaCan()){paintSet();return}
  OTA.busy=true;OTA.st='checking';OTA.err='';paintSet();let man=null,base='',err=null;
  for(const b of otaBases()){try{const m=JSON.parse(new TextDecoder().decode(await netGet(b+'version.json?t='+Date.now(),12000)));
   if(!(m&&m.build>0&&m.file&&m.sha256))throw Error('на сервере неверный version.json');man=m;base=b;break}catch(e){err=e}}
@@ -1516,7 +1516,9 @@ async function otaInstall(){const m=OTA.man,b=OTA.base;if(!m||OTA.busy)return;hi
   lsDel('aspcad.ota.try');OTA.st='ready'}
  catch(e){OTA.st='err';OTA.err='Не удалось установить: '+(isNet(e)?netMsg(e):esc(e&&e.message||e))+'.'}
  OTA.busy=false;paintSet()}
-function otaRestart(){try{save()}catch(e){}try{if(APP&&typeof APP.restart==='function'){APP.restart();return}}catch(e){}location.reload()}
+function otaRestart(){if(OTA.restarting)return;OTA.restarting=true;try{save()}catch(e){}
+ const b=$('#sBody [data-o=restart]');if(b){b.disabled=true;b.textContent='Перезапускаю…'}
+ setTimeout(()=>{try{if(APP&&typeof APP.restart==='function'){APP.restart();return}}catch(e){}location.reload()},500)}  // пауза: дать памяти дописать сборку
 async function otaRollback(){const v=OTA_ON?await ask('Вернуть встроенную версию?','Приложение перезапустится на версии '+BUILTIN.v+' из APK. Скачанное обновление будет удалено, проекты останутся на месте.',[{t:'Отмена',v:0},{t:'Вернуть',v:1,pri:1}]):1;
  if(!v)return;otaCfgSet({skip:Math.max(APP_BUILD,(otaStored()||{}).build||0)});lsDel('aspcad.ota.html','aspcad.ota','aspcad.ota.try');if(OTA_ON)otaRestart();else{OTA.st=otaState(OTA.man);if(OTA.st==='avail')OTA.st='idle';paintSet()}}
 function openApk(u){try{if(APP&&typeof APP.open==='function'&&APP.open(u))return}catch(e){}try{window.open(u,'_blank')}catch(e){}}
