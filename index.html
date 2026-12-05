@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.11',APP_BUILD=19;
+<script>var APP_VER='1.7.12',APP_BUILD=20;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -356,7 +356,7 @@ function blankState(){return{v:2,seq:0,
  els:[],act:'3',alt:null,
  set:{vmin:12,vFlat:18,ang:60,vmax:22,target:18},
  calc:{t:20,p:101.325,rough:.15,reserve:10,leak:0,etaFan:.6,etaDrive:.95,tol:10,angSrc:60,crop:'all'},
- sheet:{fmt:'A3',orient:'L',scale:0,proj:'iso',mode:'proj',showD:true,showL:true,showSec:true,showQ:false,showAng:false,showModel:true,showNames:false,showFlow:true,showFl:false,spec:true,secT:true,xStamp:true,off:null,specPos:null,secPos:null,lbl:'shelf',showElev:true,showTtl:true,sys:'',
+ sheet:{fmt:'A3',orient:'L',scale:0,proj:'iso',mode:'proj',showD:true,showL:true,showSec:true,showQ:false,showAng:false,showModel:true,showNames:false,showFlow:true,showFl:false,xGap:true,spec:true,secT:true,xStamp:true,off:null,specPos:null,secPos:null,lbl:'shelf',showElev:true,showTtl:true,sys:'',
   stamp:{code:'01-ПУ',obj:'',title:'Схема системы ПУ1',stage:'Р',sheet:'1',sheets:'1',org:'',dev:'',chk:'',nctr:'',appr:'',date:today()}}}}
 let S=blankState();
 // ---------- две сети: 3D-модель и отдельная 2D-схема ----------
@@ -614,7 +614,7 @@ function turn2(t,d3,e,ang){const pj=d3?V(d3.x,d3.y,0):V();let sd=null,ad=null;
  if(len(pj)>.25){const v=norm(pj),cr=t.x*v.y-t.y*v.x,dt=dot(t,v),cwA=-Math.atan2(cr,dt)*R2D;ad=Math.abs(cwA);sd=ad<.5?(e.type==='tee'?(+e.sense||-1):(+e.sense||1)):Math.sign(cwA);if(ad<.5&&e.type==='tee')ad=ang}
  else{sd=e.type==='tee'?(+e.sense||-1):(+e.sense||1);ad=ang}
  const s=e.s2!=null&&e.s2!==''?(+e.s2>=0?1:-1):(sd>=0?1:-1),a=optN(e.a2)??ad;return{s,a}}
-function geometryFlat(C){const G3=geometry(C),G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
+function geometryFlat(C,g3){const G3=g3||geometry(C),G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
  const hin=H2[F.h2]||(F.dir==='+x'?H2['+x']:H2['-x']),hout=H2[F.ho2]||H2['+y'];G.fan={type:'fan',x:+F.x||0,y:+F.y||0,z:0,rot:90,size:1,sp:fanSpec(F)};G.g3=G3;G.fanOutDir=hout;
  const fsp=G.fan.sp,hA=fsp?fsp.hA:.75,ri=fsp?fsp.inR:.45;G.fanInDir=hin;G.fanInP=V(G.fan.x+hin.x*ri,G.fan.y+hA+hin.y*ri,0);G.fanOutP=V(G.fan.x+(fsp?fsp.ports[1][0]:0),G.fan.y+(fsp?fsp.h:1.45),0);
  const visit=(owner,port,P,t,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t});return}
@@ -792,6 +792,31 @@ function secTable(C,inter,T){const info=C.secs;if(!info.length||!T.sec)return'';
  let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);s+=txt(cx+w/2,y+6.4,hd[i],2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+84,y+10),TH);
  info.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+84,yy),TN);const v=[String(c.no),c.q?fmt0(c.q):'—',String(c.d),fmt(c.len,1),c.v?fmt(c.v,1):'—'];let cx=x;v.forEach((t,j)=>{s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})});
  return s+(inter?`<rect class="hitf" data-tb="sec" x="${f2(x)}" y="${f2(y-6)}" width="84" height="${h+6}"/>`:'')+'</g>'}
+// ---------- пересечения труб без соединения (ГОСТ 21.206-2012, табл. 1, п. 5; ГОСТ 2.411-72, п. 7) ----------
+// Две линии разных элементов, которые на листе пересекаются не в стыке. Дальняя (от наблюдателя) рисуется с разрывом.
+// «2D = вид 3D»: дальняя — по глубине модели в точке пересечения (на плане — ниже); отдельная 2D-схема глубины не имеет:
+// разрывается труба меньшего диаметра, при равных — более далёкая от вентилятора.
+function cross2(L,G,C){const segs=[],top=S.sheet.proj==='top',flat=!!G.flat,D=id=>C&&C.dOf?C.dOf(id):0,hops={},hop=id=>{if(hops[id]!=null)return hops[id];let n=0,x=id;for(;x&&x!=='fan'&&n<500;n++){const e=byId(x);if(!e)break;x=e.parent.id}return hops[id]=n};
+ for(const id in L.el){const r=L.el[id],e=byId(id),g=G.el[id];if(!e||!g||e.type==='damper')continue;const lines=[['p',r.pts,g.pts]];if(e.type==='tee'&&r.br)lines.push(['b',r.br,[g.a,g.bend]]);
+  for(const[ln_,P,P3]of lines){if(!P||P.length<2)continue;let tot=0;for(let i=1;i<P.length;i++)tot+=len(sub(P[i],P[i-1]));let s=0;
+   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=len(sub(b,a));if(l>.05)segs.push({id,ln:ln_,a,b,l,s0:s,tot,a3:P3&&P3[i-1],b3:P3&&P3[i],x0:Math.min(a.x,b.x),x1:Math.max(a.x,b.x),y0:Math.min(a.y,b.y),y1:Math.max(a.y,b.y)});s+=l}}}
+ segs.sort((p,q)=>p.x0-q.x0);const out=[],E=.9;
+ const TD=.7,pS=(p,a,b)=>{const ab=sub(b,a),l2=ab.x*ab.x+ab.y*ab.y,f=l2>1e-12?clamp(((p.x-a.x)*ab.x+(p.y-a.y)*ab.y)/l2,0,1):0;return[len(sub(p,add(a,mul(ab,f)))),f]},touch=new Set();
+ for(let i=0;i<segs.length;i++){const A=segs[i];for(let j=i+1;j<segs.length&&segs[j].x0<=A.x1+TD;j++){const B=segs[j];if(A.id===B.id||B.y0>A.y1+TD||A.y0>B.y1+TD)continue;
+   const r=sub(A.b,A.a),q=sub(B.b,B.a),den=r.x*q.y-r.y*q.x,w=sub(B.a,A.a),t=Math.abs(den)<1e-9?-9:(w.x*q.y-w.y*q.x)/den,u=Math.abs(den)<1e-9?-9:(w.x*r.y-w.y*r.x)/den,ea=.02/A.l,eb=.02/B.l;
+   if(t<-ea||t>1+ea||u<-eb||u>1+eb){
+    // no crossing, but the lines run closer than their own width (a pipe grazes another or a joint): a conflict as well — no gap is drawn for it
+    let m=null;for(const[d,ta,ub]of[[...pS(A.a,B.a,B.b)].map((v,n)=>n?[0,v]:v),[...pS(A.b,B.a,B.b)].map((v,n)=>n?[1,v]:v),[...pS(B.a,A.a,A.b)].map((v,n)=>n?[v,0]:v),[...pS(B.b,A.a,A.b)].map((v,n)=>n?[v,1]:v)].map(x=>[x[0],...x[1]]))if(!m||d<m[0])m=[d,ta,ub];
+    if(!m||m[0]>=TD)continue;const sa=A.s0+m[1]*A.l,sb=B.s0+m[2]*B.l;if((sa<E||sa>A.tot-E)&&(sb<E||sb>B.tot-E))continue;const key=A.id<B.id?A.id+'|'+B.id:B.id+'|'+A.id;
+    out.push({p:add(A.a,mul(r,m[1])),touch:true,dup:touch.has(key),far:{id:A.id,ln:A.ln,s:sa},near:{id:B.id,ln:B.ln,s:sb}});touch.add(key);continue}
+   const sa=A.s0+t*A.l,sb=B.s0+u*B.l;if((sa<E||sa>A.tot-E)&&(sb<E||sb>B.tot-E))continue;   // стык соседних элементов — не пересечение; труба через чужой стык — пересечение
+   let farA=null;if(!flat&&A.a3&&A.b3&&B.a3&&B.b3){const z=(p0,p1,f)=>top?p0.y+(p1.y-p0.y)*f:(p0.z||0)+((p1.z||0)-(p0.z||0))*f,za=z(A.a3,A.b3,t),zb=z(B.a3,B.b3,u);if(Math.abs(za-zb)>.01)farA=za<zb}
+   if(farA==null){const da=D(A.id),db=D(B.id);farA=da!==db?da<db:hop(A.id)!==hop(B.id)?hop(A.id)>hop(B.id):A.id>B.id}
+   const sn=Math.abs(den)/(A.l*B.l),p=add(A.a,mul(r,t)),fa={id:A.id,ln:A.ln,s:sa},fb={id:B.id,ln:B.ln,s:sb},o={p,sin:sn,far:farA?fa:fb,near:farA?fb:fa};
+   // the same crossing seen twice (through a joint or a vertex of an arc): drawn both times, counted once
+   o.dup=out.some(x=>!x.dup&&!x.touch&&Math.abs(x.p.x-p.x)<1.5&&Math.abs(x.p.y-p.y)<1.5&&(x.far.id===A.id||x.far.id===B.id||x.near.id===A.id||x.near.id===B.id));out.push(o)}}
+ return out}
+function crossN(X){return X.filter(x=>!x.dup).length}
 let LAST2=null;
 function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C):geometry(C),sh=S.sheet,[W,H]=sheetWH(),T=tables2(C,G,inter?null:X),fixed=+sh.scale>0;
  let best=null;for(const z of zones2(T)){const sk=scaleK(C,G,z);let fit=1;if(fixed){const Lt=layout2(C,G,sk.k);fit=Lt.bb[2]-Lt.bb[0]<=z.x1-z.x0&&Lt.bb[3]-Lt.bb[1]<=z.y1-z.y0?1:0}
@@ -809,11 +834,17 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
  ob(-1e4,-1e4,20,H+1e4);ob(W-5,-1e4,W+1e4,H+1e4);ob(-1e4,-1e4,W+1e4,5);ob(-1e4,H-5,W+1e4,H+1e4);{const mx=T.sec&&T.sec.x<z.x0+20?T.sec.x+90:z.x0;ob(mx,7,mx+tw('М 1:'+N,3.5),12)}
  if(T.sec)ob(T.sec.x,T.sec.y-7,T.sec.x+84,T.sec.y+T.secH);if(T.spec)ob(T.spec.x,T.spec.y-7,T.spec.x+185,T.spec.y+T.specH);if(T.stamp)ob(W-5-185,H-5-55,W-5,H-5);for(const id in L.el){const r=L.el[id];for(const pp of[r.pts,r.br||[]])for(let i=1;i<pp.length;i++)SEGS.push({id,a:pp[i-1],b:pp[i]})}
  const blocked=(R,own)=>OBS.some(o=>hitR(o,R,1.2))||SEGS.some(sg=>sg.id!==own&&segHit(sg.a,sg.b,{x0:R.x0+.2,y0:R.y0+.2,x1:R.x1-.2,y1:R.y1-.2}));const pl=pts=>pts.map((p,i)=>(i?'L':'M')+f2(p.x)+' '+f2(p.y)).join('');
+ // the far pipe at a crossing is drawn with a gap: the near line passes through it (ГОСТ 21.206-2012, табл. 1, п. 5)
+ const XG=sh.xGap!==false||inter?cross2(L,G,C):[],GAPS=new Map();if(inter)LAST2.xs=XG;for(const x of XG){if(x.touch||sh.xGap===false)continue;const k_=x.far.id+'|'+x.far.ln,h=Math.min(5,1.55/Math.max(x.sin,.3));(GAPS.get(k_)||GAPS.set(k_,[]).get(k_)).push([x.far.s-h,x.far.s+h])}
+ const plG=(P,key)=>{const cs=GAPS.get(key);if(!cs)return pl(P);const m=[];for(const c of cs.slice().sort((a,b)=>a[0]-b[0])){if(m.length&&c[0]<=m[m.length-1][1])m[m.length-1][1]=Math.max(m[m.length-1][1],c[1]);else m.push(c.slice())}
+  const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+len(sub(P[i],P[i-1])));const tot=cum[cum.length-1],at=s=>{let i=1;while(i<P.length-1&&cum[i]<s)i++;const l=cum[i]-cum[i-1];return l>1e-9?add(P[i-1],mul(sub(P[i],P[i-1]),(s-cum[i-1])/l)):P[i]};
+  const pcs=[];let a=0;for(const[g0,g1]of m){if(g0>a+.05)pcs.push([a,g0]);a=Math.max(a,g1)}if(a<tot-.05)pcs.push([a,tot]);
+  return pcs.map(([s0,s1])=>{const q=[at(s0)];for(let i=1;i<P.length-1;i++)if(cum[i]>s0&&cum[i]<s1)q.push(P[i]);q.push(at(s1));return pl(q)}).join('')};
  const fs=L.sym.find(x=>x.type==='fan'),fT=`translate(${f2(fs.x)} ${f2(fs.y)}) rotate(${fs.rot||0}) scale(${fs.mir?-1:1} 1)`,fb=hitBB(sdef(fs).bb);
  let net=`<g${sel==='fan'?' class="sel"':''}><g transform="${fT}">${sdef(fs).draw()}</g></g>`,hits='';
  for(const id in L.el){const r=L.el[id],e=byId(id);if(!e)continue;const cls=id===sel?' class="sel"':'';let g='';
-  if(r.pts.length>1&&e.type!=='damper')g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none" stroke-linejoin="round"/>`;
-  if(e.type==='tee')g+=`<path d="${pl(r.br)}" stroke="#000" stroke-width="${TH}" fill="none"/>`;
+  if(r.pts.length>1&&e.type!=='damper')g+=`<path d="${plG(r.pts,id+'|p')}" stroke="#000" stroke-width="${TH}" fill="none" stroke-linejoin="round"/>`;
+  if(e.type==='tee')g+=`<path d="${plG(r.br,id+'|b')}" stroke="#000" stroke-width="${TH}" fill="none"/>`;
   if(e.type==='damper'){const a=r.pts[0],b=r.pts[1]||a,u=len(sub(b,a))>1e-6?norm(sub(b,a)):V(1,0),m=mul(add(a,b),.5),rr=1.7,d=norm(add(u,perp(u)));g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none"/><circle cx="${f2(m.x)}" cy="${f2(m.y)}" r="${rr}" fill="#fff" stroke="#000" stroke-width="${MD}"/>`+ln(add(m,mul(d,rr*1.5)),sub(m,mul(d,rr*1.5)),MD);OBS.push({x0:m.x-rr,y0:m.y-rr,x1:m.x+rr,y1:m.y+rr})}
   if(e.type==='exh'){const a=r.pts[0],b=r.pts[1]||a,u=len(sub(b,a))>1e-6?norm(sub(b,a)):V(0,-1),q=add(a,mul(u,1.4)),pk=add(q,mul(u,2.2)),hw=2.8,pp=perp(u);g+=pth(`M${f2(q.x+pp.x*hw)} ${f2(q.y+pp.y*hw)}L${f2(pk.x)} ${f2(pk.y)}L${f2(q.x-pp.x*hw)} ${f2(q.y-pp.y*hw)}Z`,MD,'fill="#fff"');const cp=[add(q,mul(pp,hw)),pk,sub(q,mul(pp,hw))];OBS.push({x0:Math.min(...cp.map(p=>p.x)),y0:Math.min(...cp.map(p=>p.y)),x1:Math.max(...cp.map(p=>p.x)),y1:Math.max(...cp.map(p=>p.y))})}
   if(e.type==='bend'&&sh.showAng&&num(e.ang)>.5&&r.pts.length>2){const m=r.pts[r.pts.length>>1];g+=txt(m.x+2.2,m.y-1.6,fmt0(num(e.ang))+'°',2.5)}
@@ -973,17 +1004,40 @@ function spread2(k,dry,LG){const GAP=1.6,PW=.7;                         // мм 
  return{n:changed.size,left}}
 // overlaps on the paper now (between objects of different branches): for checks and the hint
 function clutter2(k){return spread2(k,true).found}
-// red dot on «Раздвинуть» while something overlaps on the sheet as it is drawn now
-function spreadDot(){const b=$('#bSpread');if(!b||!LAST2)return;let n=0;try{n=spread2(LAST2.k,true,LAST2).found}catch(e){}b.classList.toggle('has',n>0);
- b.title=n?`На схеме ${n} ${plural(n,'наложение','наложения','наложений')} знаков и труб. Раздвинуть: трубы на листе удлинятся там, где тесно; 3D-модель и расчёт не изменятся.`:'Раздвинуть схему: трубы на листе удлиняются там, где знаки и трубы налезают друг на друга; 3D-модель и расчёт не меняются'}
+// ================= «Распутать»: pipes that cross on the separate 2D scheme =================
+// A crossing is cured by turning a tee's branch or a bend to the other side (the pipes after it follow as a mirror image).
+// Candidates — tees and bends between the place where the two crossing branches part and the crossing pipes. Each round
+// tries them all and keeps the one that leaves the fewest crossings (×4) plus overlaps; stops when nothing gets better.
+function untangle2(k,budget=2500){const keys=['s2','a2','m2'],snap=()=>S.els.map(e=>[e,keys.map(q=>[q,q in e,e[q]])]),back=sn=>{for(const[e,a]of sn)for(const[q,has,v]of a){if(has)e[q]=v;else delete e[q]}};
+ // only the sides on the sheet change: the network, its sizes and the 3D model stay — compiled once
+ const C=compile(),G3=geometry(C),t0=performance.now(),lg=()=>{const G=geometryFlat(C,G3);return{C,G,L:layout2(C,G,k)}},score=LG=>{const X=cross2(LG.L,LG.G,LG.C).filter(x=>!x.dup);return{X,v:X.length*8+spread2(k,true,LG).found}};   // a crossing weighs more than several overlaps: «Раздвинуть» then lengthens pipes for those
+ const up=id=>{const p=[];let x=id;for(let i=0;x&&x!=='fan'&&i<500;i++){p.push(x);const e=byId(x);if(!e)break;x=e.parent.id}return p};
+ let LG=lg(),cur=score(LG);const n0=cur.X.length;let flips=0;
+ const flip=(id,G)=>{const e=byId(id),g=G.el[id];e.s2=-((g&&g.s2)||1);mirrorPass(id,G,()=>geometryFlat(C,G3),mirFit2)};
+ for(let round=0;round<80&&cur.X.length&&performance.now()-t0<budget;round++){const cand=[];
+  for(const x of cur.X){const pa=up(x.far.id),pb=up(x.near.id),sb=new Set(pb),lca=pa.find(q=>sb.has(q));
+   for(const p of[pa,pb])for(const id of(lca?p.slice(0,p.indexOf(lca)+1):p)){const e=byId(id),g=LG.G.el[id];if(e&&g&&(e.type==='tee'||(e.type==='bend'&&(g.a2||0)>1))&&!cand.includes(id))cand.push(id)}}
+  let best=null;for(const id of cand.slice(0,16)){if(performance.now()-t0>budget)break;const sn=snap();flip(id,LG.G);const sc=score(lg());back(sn);if(sc.v<cur.v&&(!best||sc.v<best.v))best={id,v:sc.v}}
+  if(!best)break;flip(best.id,LG.G);flips++;LG=lg();cur=score(LG)}
+ return{n0,n:cur.X.length,flips,more:cur.X.length>0&&performance.now()-t0>=budget}}
+// red dot on «Раздвинуть» while something overlaps on the sheet as it is drawn now (on the separate scheme — or pipes cross)
+function spreadDot(){const b=$('#bSpread');if(!b||!LAST2)return;let n=0,x=0;try{n=spread2(LAST2.k,true,LAST2).found;if(S.sheet.mode==='flat')x=crossN(cross2(LAST2.L,LAST2.G,LAST2.C))}catch(e){}b.classList.toggle('has',n+x>0);
+ const t=[];if(n)t.push(`${n} ${plural(n,'наложение','наложения','наложений')} знаков и труб`);if(x)t.push(`${x} ${plural(x,'пересечение','пересечения','пересечений')} труб`);
+ b.title=t.length?`На схеме ${t.join(' и ')}. Раздвинуть: ответвления повернутся так, чтобы трубы не пересекались, трубы на листе удлинятся там, где тесно; 3D-модель и расчёт не изменятся.`:'Раздвинуть схему: ответвления поворачиваются так, чтобы трубы не пересекались, трубы удлиняются там, где знаки налезают друг на друга; 3D-модель и расчёт не меняются'}
 // the button: on the separate 2D scheme right away; on «2D = вид 3D» it first offers to make the scheme separate
 async function spreadAct(){if(U.view!=='d2')setView('d2');
- if(S.sheet.mode!=='flat'){const v=await ask('Раздвинуть схему','Раздвигать можно только на отдельной 2D-схеме: у труб на листе будут свои длины, 3D-модель и расчёт не изменятся. Сделать схему отдельной и раздвинуть?',[{t:'Отмена',v:0},{t:'Да, раздвинуть',v:1,pri:1}]);if(!v)return;
+ if(S.sheet.mode!=='flat'){const v=await ask('Раздвинуть схему','Раздвигать и распутывать можно только на отдельной 2D-схеме: у труб на листе будут свои длины и стороны ответвлений, 3D-модель и расчёт не изменятся. Сделать схему отдельной и раздвинуть?',[{t:'Отмена',v:0},{t:'Да, раздвинуть',v:1,pri:1}]);if(!v)return;
   $('#v2 .btn.indep').click();if(S.sheet.mode!=='flat')return}
  const k0=LAST2?LAST2.k:null,N0=LAST2?LAST2.N:null;if(!k0){toast('Сначала откройте лист.');return}
- let r=null,fixedN=0;mut(()=>{r=spread2(k0);if(r.n&&!(+S.sheet.scale>0)){S.sheet.scale=N0;fixedN=N0}});
- toast(r.n?`Раздвинуто: ${r.n} ${plural(r.n,'труба','трубы','труб')} на схеме получили свою длину. 3D-модель и расчёт не изменились.${fixedN?` Масштаб закреплён 1:${fixedN}, чтобы элементы снова не сошлись.`:''}${r.left?` Не развести ${r.left} — между элементами нет трубы.`:''}`
-  :r.left?`Наложения есть, но развести нечем: между элементами нет трубы (${r.left}). Добавьте воздуховод или поверните ответвление.`:'Наложений нет — схема и так свободна.')}
+ let u=null,r=null,fixedN=0,xs=0;mut(()=>{u=untangle2(k0);r=spread2(k0);for(let i=0;i<3&&r.n&&u.n;i++){const u2=untangle2(k0,1200);u.flips+=u2.flips;u.n=u2.n;u.more=u2.more;if(!u2.flips)break;const r2=spread2(k0);r.n+=r2.n;r.left=r2.left}
+  if((r.n||u.flips)&&!(+S.sheet.scale>0)){S.sheet.scale=N0;fixedN=N0}const C=compile(),G=geometryFlat(C);xs=crossN(cross2(layout2(C,G,k0),G,C))});
+ const m=[];
+ if(u.flips)m.push(`Распутано: ${u.n0-Math.min(u.n0,xs)} из ${u.n0} ${plural(u.n0,'пересечения','пересечений','пересечений')} — ${u.flips} ${plural(u.flips,'ответвление или отвод повёрнут','ответвления или отвода повёрнуты','ответвлений или отводов повёрнуты')} на другую сторону.`);
+ if(r.n)m.push(`Раздвинуто: ${r.n} ${plural(r.n,'труба','трубы','труб')} на схеме получили свою длину.`);
+ if(r.n||u.flips)m.push(`3D-модель и расчёт не изменились.${fixedN?` Масштаб закреплён 1:${fixedN}, чтобы элементы снова не сошлись.`:''}`);
+ if(xs)m.push(u.more?`Осталось ${xs} ${plural(xs,'пересечение','пересечения','пересечений')} — нажмите «Раздвинуть» ещё раз, распутаю дальше.`:`Осталось ${xs} ${plural(xs,'пересечение','пересечения','пересечений')} — по ГОСТ 21.206 дальняя труба показана с разрывом; поверните ответвление вручную: Элемент → «Сторона на схеме».`);
+ if(r.left)m.push(`Не развести ${r.left} ${plural(r.left,'наложение','наложения','наложений')} — между элементами нет трубы.`);
+ toast(m.length?m.join(' '):'Наложений и пересечений нет — схема и так свободна.')}
 const plural=(n,a,b,c)=>{const m=n%100,d=n%10;return m>10&&m<20?c:d===1?a:d>=2&&d<=4?b:c};
 
 // ================= 3D: engine =================
@@ -1712,8 +1766,8 @@ function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"
   +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...(SCALES.includes(+sh.scale)||!+sh.scale?[]:[[+sh.scale,'1:'+sh.scale+' — нет в ГОСТ 2.302']]),...SCALES.map(x=>[x,'1:'+x+(SCALE_REC.includes(x)?' · для схем':'')])]))+(+sh.scale&&!SCALES.includes(+sh.scale)?`<div class="warn">Масштаба 1:${sh.scale} нет в ряду ГОСТ 2.302-68 — выберите стандартный.</div>`:'')+(LAST2&&LAST2.over?`<div class="warn">${+sh.scale?`При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.`:`Схема не помещается в поле листа даже при 1:${LAST2.N} — возьмите формат крупнее${sh.fmt!=='A1'?' (A2, A1)':''} или разделите сеть на несколько листов.`}</div>`:'')
   +FL('Оборудование',SLF('sh.eqm',sh.eqm||'scale',[['scale','В масштабе — по паспортным габаритам'],['sym','Условными знаками, без масштаба']]))
   +`<p class="note">Масштабы — по ГОСТ 2.302-68; для аксонометрических схем ГОСТ 21.602-2016 рекомендует 1:50, 1:100, 1:200 — «Авто» выбирает из них, а если схема не помещается — 1:400…1:1000. Длины труб — в масштабе; фронтальная изометрия и диметрия — по ГОСТ 2.317 (по глубине 1,0 и 0,5). ${(sh.eqm||'scale')==='sym'?'Оборудование — условными знаками без масштаба (ГОСТ 21.602, п. 6.2.2).':'Вентилятор и циклоны — упрощённым контуром в масштабе схемы по паспортным габаритам (ГОСТ 21.602, п. 6.2.2 допускает упрощённые контуры); оборудование без паспортных размеров — условным знаком.'}</p>`)
-  +SECh('Обозначения',FL('Обозначение системы',TF('sh.sys',sh.sys,(/^[А-ЯЁA-Z]{1,3}\d+$/.test(String(S.fan.pos||'').trim())?String(S.fan.pos).trim():'ПУ1'),'maxlength="12"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Обозначение пишется над схемой, полное название — в основной надписи. Пусто — берётся позиция вентилятора.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Обозначение системы над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.showElev',sh.showElev!==false,'Отметки уровней осей воздуховодов'))
-  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если знаки отсосов и трубы налезают друг на друга, «Раздвинуть» удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; длину любой трубы на схеме можно поправить вручную — «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы L, м³/ч')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках (знака нет в ГОСТ 21.205)')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
+  +SECh('Обозначения',FL('Обозначение системы',TF('sh.sys',sh.sys,(/^[А-ЯЁA-Z]{1,3}\d+$/.test(String(S.fan.pos||'').trim())?String(S.fan.pos).trim():'ПУ1'),'maxlength="12"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Обозначение пишется над схемой, полное название — в основной надписи. Пусто — берётся позиция вентилятора.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Обозначение системы над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.showElev',sh.showElev!==false,'Отметки уровней осей воздуховодов')+CK('sh.xGap',sh.xGap!==false,'Разрыв дальней трубы на пересечениях (ГОСТ 21.206)')+`<p class="note">Пересечение труб без соединения показывается разрывом той, что дальше от глаза: на «2D = вид 3D» — по глубине модели, на отдельной схеме — у трубы меньшего диаметра. Убрать пересечения на отдельной схеме — кнопка «Раздвинуть».</p>`)
+  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если трубы пересекаются или знаки отсосов налезают на трубы, «Раздвинуть» повернёт ответвления и отводы на другую сторону (дальше всё отражается зеркально) и удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; всё отменяется одним «Отменить». Вручную: Элемент → «Сторона на схеме», «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы L, м³/ч')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках (знака нет в ГОСТ 21.205)')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
   +SECh('Положение схемы',`<p class="note">Перетащите вентилятор на схеме — вся сеть сдвинется по листу (схема не выходит за рамку).</p><div class="row"><button class="btn" data-a="center2"${sh.off&&(sh.off.x||sh.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
   +SECh('Таблицы при экспорте',`<p class="note">На рабочей схеме таблиц нет — они добавляются только в PDF, PNG и печать. Выбор можно поменять в окне экспорта.</p>`+CK('sh.spec',sh.spec,'Спецификация оборудования')+(sh.dimTbl?`<label class="chk"><input type="checkbox" checked disabled>Таблица участков сети — обязательна: размеры скрыты на схеме</label>`:CK('sh.secT',sh.secT,'Таблица участков сети'))+CK('sh.xStamp',sh.xStamp!==false,'Основная надпись (штамп)'))
   +SECh('Основная надпись',FL('Обозначение',TF('st.code',st.code))+FL('Объект',TF('st.obj',st.obj,'Элеватор …'))+FL('Наименование',TF('st.title',st.title))+FL('Стадия',TF('st.stage',st.stage))+FL('Лист',TF('st.sheet',st.sheet))+FL('Листов',TF('st.sheets',st.sheets))+FL('Организация',TF('st.org',st.org))+FL('Разработал',TF('st.dev',st.dev,'Фамилия'))+FL('Проверил',TF('st.chk',st.chk,'Фамилия'))+FL('Н. контроль',TF('st.nctr',st.nctr,'Фамилия'))+FL('Утвердил',TF('st.appr',st.appr,'Фамилия'))+FL('Дата',TF('st.date',st.date)))}
