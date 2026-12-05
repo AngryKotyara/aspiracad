@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.9',APP_BUILD=17;
+<script>var APP_VER='1.7.10',APP_BUILD=18;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -145,7 +145,8 @@ table.st tr.on td{background:var(--acc2)}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mut)}
 /* drawing on screen */
 #svg2 .hit{fill:none;stroke:transparent;stroke-width:22px;vector-effect:non-scaling-stroke;cursor:pointer}
-#svg2 .hitf{fill:transparent;stroke:none;cursor:pointer}#svg2 .hitf.fanh{cursor:move}#svg2.dragging,#svg2.dragging *{cursor:move!important}
+#svg2 .hitf{fill:transparent;stroke:none;cursor:pointer}#svg2 .hitf.fanh{cursor:move}
+#bSpread{position:relative}#bSpread.has::after{content:'';position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--pn,#fff)}#svg2.dragging,#svg2.dragging *{cursor:move!important}
 .mbox.wide{max-width:680px;max-height:calc(100vh - 32px);overflow:auto}.xprev{background:var(--wk);border-radius:10px;padding:10px;margin:0 0 12px}.xprev svg{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 4px #0003}
 .xl{margin:0 0 6px!important;font-weight:600;color:var(--ink)!important}.xopts{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 10px}
 #svg2 .sel,#svg2 .sel *{stroke:var(--acc)!important}
@@ -290,7 +291,7 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
  <section class="stage" id="stage">
   <div id="v2" class="view">
    <svg id="svg2" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="gp" patternUnits="userSpaceOnUse" width="5" height="5"><path d="M5 0H0V5" class="gr" fill="none"/></pattern><pattern id="gp2" patternUnits="userSpaceOnUse" width="50" height="50"><rect width="50" height="50" fill="url(#gp)"/><path d="M50 0H0V50" class="gr2" fill="none"/></pattern></defs><g id="w"><g id="doc"></g><g id="ov"></g></g></svg>
-   <div class="ovr tl"><button class="btn tg indep" aria-pressed="false" title="Строить 2D-схему отдельно от 3D-модели"></button><button class="btn tg" id="bDims" aria-pressed="false" title="Скрыть размеры у труб: на схеме останутся номера участков, ⌀, l, Q, v — в таблице участков при сохранении"></button></div>
+   <div class="ovr tl"><button class="btn tg indep" aria-pressed="false" title="Строить 2D-схему отдельно от 3D-модели"></button><button class="btn tg" id="bDims" aria-pressed="false" title="Скрыть размеры у труб: на схеме останутся номера участков, ⌀, l, Q, v — в таблице участков при сохранении"></button><button class="btn" id="bSpread" title="Раздвинуть схему: трубы на листе удлиняются там, где знаки и трубы налезают друг на друга; 3D-модель и расчёт не меняются"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h7M14 12h7M6 9l-3 3 3 3M18 9l3 3-3 3M12 4v16"/></svg><span>Раздвинуть</span></button></div>
    <div class="ovr br"><button class="btn ic" id="zOut" aria-label="Уменьшить">−</button><button class="btn zv" id="zVal" title="Масштаб экрана">100%</button><button class="btn ic" id="zIn" aria-label="Увеличить">+</button><button class="btn ic" id="zFit" title="Вписать лист" aria-label="Вписать лист"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></div>
   </div>
   <div id="vc" class="view" hidden></div>
@@ -872,13 +873,67 @@ const svg2=$('#svg2'),gW=$('#w'),gDoc=$('#doc'),gOv=$('#ov');
 function view2(){gW.setAttribute('transform',`matrix(${U.z} 0 0 ${U.z} ${U.tx} ${U.ty})`);$('#zVal').textContent=Math.round(U.z/(96/25.4)*100)+'%';ov2()}
 function fit2(){const r=svg2.getBoundingClientRect();if(!r.width||!r.height)return;const[W,H]=sheetWH(),px=r.width<600?8:20,pt=58,pb=58;U.z=Math.min((r.width-px*2)/W,(r.height-pt-pb)/H);U.tx=(r.width-W*U.z)/2;U.ty=pt+(r.height-pt-pb-H*U.z)/2;view2()}
 function zoomAt2(f,sx,sy){const z=clamp(U.z*f,.3,80);f=z/U.z;U.tx=sx-(sx-U.tx)*f;U.ty=sy-(sy-U.ty)*f;U.z=z;view2()}
-function render2(){gDoc.innerHTML=doc2(true);ov2();dimBtn()}
+function render2(){gDoc.innerHTML=doc2(true);ov2();dimBtn();spreadDot()}
 function tgtPos2(){const T=U.tgt,L=LAST2&&LAST2.L;if(!L)return null;const op=L.ports.find(p=>p.id===T.id&&p.port===T.port);if(op)return{p:op.p,open:true};
  const c=childAt(T.id,T.port);if(c&&L.el[c.id])return{p:L.el[c.id].pts[0],open:false};if(T.id==='fan')return{p:T.port==='out'?L.fanOut:L.fanIn,open:false};return null}
 function ov2(){if(!LAST2)return;const L=LAST2.L,z=U.z,sh=L.shift,r=(matchMedia('(pointer:coarse)').matches?14:11)/z;let s=`<g transform="translate(${sh.x} ${sh.y})">`;
  for(const p of L.ports){const on=p.id===U.tgt.id&&p.port===U.tgt.port;s+=`<g class="port${on?' on':''}" data-port="${p.id}|${p.port}"><circle cx="${f2(p.p.x)}" cy="${f2(p.p.y)}" r="${f2(r*(on?1.25:1))}"/><path d="M${f2(p.p.x-r*.5)} ${f2(p.p.y)}H${f2(p.p.x+r*.5)}M${f2(p.p.x)} ${f2(p.p.y-r*.5)}V${f2(p.p.y+r*.5)}"/></g>`}
  const t=tgtPos2();if(t&&!t.open)s+=`<circle class="tgt" cx="${f2(t.p.x)}" cy="${f2(t.p.y)}" r="${f2(9/z)}"/>`;
  gOv.innerHTML=s+'</g>'}
+
+// ================= «Раздвинуть»: on the separate 2D scheme the pipes get their own lengths (e.l2) so that nothing overlaps =================
+// Only the 2D scheme changes; the 3D model and the calculation keep the real lengths.
+// Objects on the paper: equipment / hood symbols and pipe lines. Two objects of different branches that touch are a conflict:
+// it is solved by lengthening a pipe between the place where their branches part and one of the objects — the smallest
+// lengthening wins, the trunk (the pipe right after the parting) is preferred. Repeated until the paper is clear.
+function spread2(k,dry,LG){const GAP=1.6,PW=.7;                         // мм of free paper between objects; half-width of a pipe line
+ const up=id=>{const p=[];let x=id;for(let i=0;x&&x!=='fan'&&i<500;i++){p.push(x);const e=byId(x);if(!e)break;x=e.parent.id}p.push('fan');return p};   // id → … → fan
+ const isDuct=id=>{const e=byId(id);return e&&e.type==='duct'};
+ const cur=e=>num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0);
+ // smallest move s ≥ 0 along u that frees a box from a fixed box (both with the gap)
+ const sepRR=(a,b,u)=>{let s=Infinity;if(u.x>1e-6)s=Math.min(s,(a.x1+GAP-b.x0)/u.x);if(u.x<-1e-6)s=Math.min(s,(b.x1-(a.x0-GAP))/-u.x);
+  if(u.y>1e-6)s=Math.min(s,(a.y1+GAP-b.y0)/u.y);if(u.y<-1e-6)s=Math.min(s,(b.y1-(a.y0-GAP))/-u.y);return s};
+ const grow=(r,g)=>({x0:r.x0-g,y0:r.y0-g,x1:r.x1+g,y1:r.y1+g}),hitRR=(a,b)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+ const mv=(o,d)=>o.k==='r'?{...o,r:{x0:o.r.x0+d.x,y0:o.r.y0+d.y,x1:o.r.x1+d.x,y1:o.r.y1+d.y}}:{...o,a:add(o.a,d),b:add(o.b,d)};
+ const hit=(p,q)=>p.k==='r'&&q.k==='r'?hitRR(grow(p.r,GAP/2),grow(q.r,GAP/2)):p.k==='r'?segHit(q.a,q.b,grow(p.r,GAP/2+PW)):q.k==='r'?segHit(p.a,p.b,grow(q.r,GAP/2+PW)):false;
+ // move of object b along u until it is free of a: exact for two boxes, by steps for a pipe line
+ const sepOf=(a,b,u)=>{if(a.k==='r'&&b.k==='r')return sepRR(grow(a.r,GAP/2),grow(b.r,GAP/2),u);let lo=0,hi=.5;for(;hi<400&&hit(a,mv(b,mul(u,hi)));hi*=1.6)lo=hi;if(hi>=400)return Infinity;
+  for(let i=0;i<18;i++){const m=(lo+hi)/2;if(hit(a,mv(b,mul(u,m))))lo=m;else hi=m}return hi};
+ let changed=new Map(),left=0;
+ for(let round=0;round<80;round++){const C=LG&&!round?LG.C:compile(),G=LG&&!round?LG.G:geometryFlat(C),L=LG&&!round?LG.L:layout2(C,G,k),O=[];
+  for(const s of L.sym)O.push({k:'r',id:s.id,r:symRect(s)});
+  for(const id in L.el){const r=L.el[id],e=byId(id);if(!e||!r.pts||r.pts.length<2||e.type==='source')continue;const lines=[r.pts];if(r.br)lines.push(r.br);
+   for(const P of lines)for(let i=1;i<P.length;i++)if(len(sub(P[i],P[i-1]))>.05)O.push({k:'s',id,a:P[i-1],b:P[i]})}
+  const paths={},sets={};const pathOf=id=>paths[id]||(paths[id]=up(id)),setOf=id=>sets[id]||(sets[id]=new Set(pathOf(id)));const fix=new Map();let found=0;left=0;
+  // sweep along x over the boxes: only neighbours on the paper are compared
+  const ex=GAP/2+PW;for(const o of O)o.bb=o.k==='r'?grow(o.r,ex):{x0:Math.min(o.a.x,o.b.x)-ex,y0:Math.min(o.a.y,o.b.y)-ex,x1:Math.max(o.a.x,o.b.x)+ex,y1:Math.max(o.a.y,o.b.y)+ex};O.sort((p,q)=>p.bb.x0-q.bb.x0);
+  for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length&&O[j].bb.x0<O[i].bb.x1;j++){const A=O[i],B=O[j];if(A.id===B.id||(A.k==='s'&&B.k==='s')||A.bb.y0>=B.bb.y1||B.bb.y0>=A.bb.y1)continue;
+   if(setOf(A.id).has(B.id)||setOf(B.id).has(A.id))continue;   // one feeds the other: they touch by design
+   if(!hit(A,B))continue;found++;const pa=pathOf(A.id),pb=pathOf(B.id);
+   // where the two branches part, and the pipes after it on each side (the object itself does not count: its own start does not move)
+   const sa=setOf(A.id),lca=pb.find(x=>sa.has(x)),after=p=>{const q=p.slice(0,p.indexOf(lca)).reverse();return q.slice(0,-1).filter(isDuct)};
+   let best=null;for(const[side,mov,fixd]of[[after(pb),B,A],[after(pa),A,B]])side.forEach((d,n)=>{const r=L.el[d];let u=r&&r.pts.length>1?sub(r.pts[r.pts.length-1],r.pts[0]):null;
+     if(!u||len(u)<1e-6){const g=G.el[d];u=g&&g.t?V(g.t.x,-g.t.y):null}if(!u||len(u)<1e-9)return;u=norm(u);const s=sepOf(fixd,mov,u);if(!isFinite(s))return;
+     const cost=s*(n===0?1:1.35);if(!best||cost<best.cost)best={d,s,cost}});
+   if(!best){left++;continue}const prev=fix.get(best.d)||0;if(best.s>prev)fix.set(best.d,best.s)}
+  if(dry)return{found,left};
+  if(!fix.size)break;
+  for(const[d,s]of fix){const e=byId(d),nl=Math.ceil((cur(e)+s/k+.0005)*100)/100;e.l2=nl;changed.set(d,nl)}}
+ return{n:changed.size,left}}
+// overlaps on the paper now (between objects of different branches): for checks and the hint
+function clutter2(k){return spread2(k,true).found}
+// red dot on «Раздвинуть» while something overlaps on the sheet as it is drawn now
+function spreadDot(){const b=$('#bSpread');if(!b||!LAST2)return;let n=0;try{n=spread2(LAST2.k,true,LAST2).found}catch(e){}b.classList.toggle('has',n>0);
+ b.title=n?`На схеме ${n} ${plural(n,'наложение','наложения','наложений')} знаков и труб. Раздвинуть: трубы на листе удлинятся там, где тесно; 3D-модель и расчёт не изменятся.`:'Раздвинуть схему: трубы на листе удлиняются там, где знаки и трубы налезают друг на друга; 3D-модель и расчёт не меняются'}
+// the button: on the separate 2D scheme right away; on «2D = вид 3D» it first offers to make the scheme separate
+async function spreadAct(){if(U.view!=='d2')setView('d2');
+ if(S.sheet.mode!=='flat'){const v=await ask('Раздвинуть схему','Раздвигать можно только на отдельной 2D-схеме: у труб на листе будут свои длины, 3D-модель и расчёт не изменятся. Сделать схему отдельной и раздвинуть?',[{t:'Отмена',v:0},{t:'Да, раздвинуть',v:1,pri:1}]);if(!v)return;
+  $('#v2 .btn.indep').click();if(S.sheet.mode!=='flat')return}
+ const k0=LAST2?LAST2.k:null,N0=LAST2?LAST2.N:null;if(!k0){toast('Сначала откройте лист.');return}
+ let r=null,fixedN=0;mut(()=>{r=spread2(k0);if(r.n&&!(+S.sheet.scale>0)){S.sheet.scale=N0;fixedN=N0}});
+ toast(r.n?`Раздвинуто: ${r.n} ${plural(r.n,'труба','трубы','труб')} на схеме получили свою длину. 3D-модель и расчёт не изменились.${fixedN?` Масштаб закреплён 1:${fixedN}, чтобы элементы снова не сошлись.`:''}${r.left?` Не развести ${r.left} — между элементами нет трубы.`:''}`
+  :r.left?`Наложения есть, но развести нечем: между элементами нет трубы (${r.left}). Добавьте воздуховод или поверните ответвление.`:'Наложений нет — схема и так свободна.')}
+const plural=(n,a,b,c)=>{const m=n%100,d=n%10;return m>10&&m<20?c:d===1?a:d>=2&&d<=4?b:c};
 
 // ================= 3D: engine =================
 const SYM3={
@@ -1606,7 +1661,7 @@ function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"
   +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...(SCALES.includes(+sh.scale)||!+sh.scale?[]:[[+sh.scale,'1:'+sh.scale+' — нет в ГОСТ 2.302']]),...SCALES.map(x=>[x,'1:'+x+(SCALE_REC.includes(x)?' · для схем':'')])]))+(+sh.scale&&!SCALES.includes(+sh.scale)?`<div class="warn">Масштаба 1:${sh.scale} нет в ряду ГОСТ 2.302-68 — выберите стандартный.</div>`:'')+(LAST2&&LAST2.over?`<div class="warn">${+sh.scale?`При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.`:`Схема не помещается в поле листа даже при 1:${LAST2.N} — возьмите формат крупнее${sh.fmt!=='A1'?' (A2, A1)':''} или разделите сеть на несколько листов.`}</div>`:'')
   +FL('Оборудование',SLF('sh.eqm',sh.eqm||'scale',[['scale','В масштабе — по паспортным габаритам'],['sym','Условными знаками, без масштаба']]))
   +`<p class="note">Масштабы — по ГОСТ 2.302-68; для аксонометрических схем ГОСТ 21.602-2016 рекомендует 1:50, 1:100, 1:200 — «Авто» выбирает из них, а если схема не помещается — 1:400…1:1000. Длины труб — в масштабе; фронтальная изометрия и диметрия — по ГОСТ 2.317 (по глубине 1,0 и 0,5). ${(sh.eqm||'scale')==='sym'?'Оборудование — условными знаками без масштаба (ГОСТ 21.602, п. 6.2.2).':'Вентилятор и циклоны — упрощённым контуром в масштабе схемы по паспортным габаритам (ГОСТ 21.602, п. 6.2.2 допускает упрощённые контуры); оборудование без паспортных размеров — условным знаком.'}</p>`)
-  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
+  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если знаки отсосов и трубы налезают друг на друга, «Раздвинуть» удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; длину любой трубы на схеме можно поправить вручную — «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
   +SECh('Положение схемы',`<p class="note">Перетащите вентилятор на схеме — вся сеть сдвинется по листу (схема не выходит за рамку).</p><div class="row"><button class="btn" data-a="center2"${sh.off&&(sh.off.x||sh.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
   +SECh('Таблицы при экспорте',`<p class="note">На рабочей схеме таблиц нет — они добавляются только в PDF, PNG и печать. Выбор можно поменять в окне экспорта.</p>`+CK('sh.spec',sh.spec,'Спецификация оборудования')+(sh.dimTbl?`<label class="chk"><input type="checkbox" checked disabled>Таблица участков сети — обязательна: размеры скрыты на схеме</label>`:CK('sh.secT',sh.secT,'Таблица участков сети'))+CK('sh.xStamp',sh.xStamp!==false,'Основная надпись (штамп)'))
   +SECh('Основная надпись',FL('Обозначение',TF('st.code',st.code))+FL('Объект',TF('st.obj',st.obj,'Элеватор …'))+FL('Наименование',TF('st.title',st.title))+FL('Стадия',TF('st.stage',st.stage))+FL('Лист',TF('st.sheet',st.sheet))+FL('Листов',TF('st.sheets',st.sheets))+FL('Организация',TF('st.org',st.org))+FL('Разработал',TF('st.dev',st.dev,'Фамилия'))+FL('Проверил',TF('st.chk',st.chk,'Фамилия'))+FL('Н. контроль',TF('st.nctr',st.nctr,'Фамилия'))+FL('Утвердил',TF('st.appr',st.appr,'Фамилия'))+FL('Дата',TF('st.date',st.date)))}
@@ -1659,6 +1714,7 @@ function act(a,v){const id=U.sel,e=byId(id);
  if(a==='del')return delSel();if(a==='sel')return selectEl(v);if(a==='first'){U.tgt={id:'fan',port:'in'};return addEl('duct')}
  if(a==='port'){U.tgt={id:id||'fan',port:v};renderAll();return}
  if(a==='gocalc'){setView('calc');return}
+ if(a==='spread'){spreadAct();return}
  if(a==='center2'){mut(()=>{S.sheet.off=null});toast('Схема по центру листа');return}
  if(a==='dmreset'){mut(()=>{const o=v==='fan'?S.fan:e;if(o)for(const k of Object.keys(o))if(k.startsWith('dm_'))delete o[k]});toast('Габариты — по таблице базы');return}
  if(a==='autoall'){mut(()=>{S.els.forEach(x=>{delete x.lock});S.fan.lockOut=false});toast('Диаметры всех участков подбираются автоматически');return}
@@ -1697,6 +1753,7 @@ const LINK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 // ---------- toggle: sizes on the scheme / only section numbers ----------
 const DIMI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17h18M3 14v6M21 14v6"/><path d="M8 4h8M8 8h5"/></svg>',NOI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M10.5 9.5l2-1.5v8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function dimBtn(){const b=$('#bDims');if(!b)return;const h=!!S.sheet.dimTbl;if(b.dataset.h===String(h))return;b.dataset.h=String(h);b.setAttribute('aria-pressed',h?'true':'false');b.innerHTML=(h?NOI:DIMI)+`<span>${h?'Только № участков':'Размеры на схеме'}</span>`}
+$('#bSpread').onclick=()=>spreadAct();
 $('#bDims').onclick=()=>{const h=!S.sheet.dimTbl;mut(()=>{S.sheet.dimTbl=h});dimBtn();
  toast(h?'На схеме — только номера участков. ⌀, l, Q и v попадут в таблицу участков при сохранении в PDF, PNG и печати.':'Размеры снова подписаны у труб')};
 function toggles(){const fl=S.sheet.mode==='flat';dimBtn();
@@ -1919,7 +1976,7 @@ $('#updX').onclick=()=>{if(OTA.man)otaCfgSet({skip:OTA.man.build});hideBar()};
  OTA.st=otaState(null);paintSet();
  const c=otaCfg();if(otaCan()&&c.auto&&navigator.onLine!==false&&Date.now()-c.last>30*60e3)setTimeout(()=>otaCheck(true),3500)})();
 // read-only handle for automated checks (state, UI state, history); nothing in the app uses it
-window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3};
+window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2};
 
 }
 </script>
