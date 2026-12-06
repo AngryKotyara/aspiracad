@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.16',APP_BUILD=24;
+<script>var APP_VER='1.7.17',APP_BUILD=25;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -272,7 +272,6 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
 .cbox input.bad{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc2)}
 .cbox .cmsg{font-size:13.5px;color:var(--mut);margin:8px 0 2px;min-height:20px}.cbox .cmsg.err{color:var(--acc)}
 .cbox .cst{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:13px;color:var(--mut);margin:12px 0 0;padding-top:8px;border-top:1px solid var(--ln)}
-.cbox .csec{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin:0 0 10px}.cbox .csec>b{display:block;margin:0 0 4px}.cbox .csec p{color:var(--mut);font-size:13.5px;margin:0 0 8px}
 .cbox.busy{cursor:progress}
 .lnk{border:0;background:none;color:var(--acc);font:inherit;text-decoration:underline;text-underline-offset:2px;padding:6px 2px;cursor:pointer;min-height:32px}.lnk:disabled{opacity:.5}
 .clist{display:flex;flex-direction:column;margin:8px 0 0;max-height:min(52vh,420px);overflow:auto;border:1px solid var(--ln);border-radius:10px;background:var(--fld)}
@@ -283,8 +282,6 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
 .clist .ib{width:44px;height:44px;border:0;background:none;color:var(--mut);border-radius:8px;display:grid;place-items:center;cursor:pointer;flex:none}
 .clist .ib:hover,.clist .ib:focus-visible{background:var(--pn2);color:var(--ink)}.clist .ib.dng:hover,.clist .ib.dng:focus-visible{color:var(--acc)}.clist .ib svg{width:19px;height:19px}
 .cbox .cempty{padding:20px 14px;color:var(--mut);text-align:center;font-size:14px}.cbox .cempty p{color:var(--mut)}
-.ckey{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--pn2);border-radius:10px;padding:10px 12px;margin:0 0 12px}
-.ckey code{font:600 18px/1.35 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 #mIn{width:100%;margin:0 0 14px}
 </style>
 </head>
@@ -2157,20 +2154,13 @@ saveDocs();renderDocBar();
 
 // ================= Облако: документы, которые открываются на любом устройстве =================
 // Хранилище — Supabase-проект владельца: таблица aspcad_docs и функции aspcad_* (cloud/aspcad_cloud.sql).
-// Доступ к документам даёт «ключ облака»: 20 знаков алфавита Крокфорда, последний — контрольный. В базе лежит только sha256 ключа.
+// Приложением пользуется только владелец, поэтому облако одно на все его устройства: ключ облака встроен в приложение (CL.key),
+// вводить его не нужно. Функции на сервере по-прежнему принимают ключ — так все документы АспираCAD лежат в одном разделе таблицы.
 // Приложение (APK) и сайт обращаются к облаку напрямую по HTTPS. Окну claude.ai (артефакту) обращаться к другим сайтам нельзя,
 // поэтому там те же функции вызываются через коннектор Supabase (execute_sql) — данные одни и те же.
-const CL={url:'https://taqpirplpmjihmkztwlv.supabase.co',pub:'sb_publishable_ciRXzMnLGCYUm-u-esWIOA_v6XjUEuu',ref:'taqpirplpmjihmkztwlv',srv:'Supabase'};
+const CL={url:'https://taqpirplpmjihmkztwlv.supabase.co',pub:'sb_publishable_ciRXzMnLGCYUm-u-esWIOA_v6XjUEuu',ref:'taqpirplpmjihmkztwlv',srv:'Supabase',key:'ASPIRACAD-DOKUMENTY-OBLAKO'};
 const CL_SITE='https://angrykotyara.github.io/aspiracad/',CL_WAKE=CL.url+'/rest/v1/rpc/aspcad_wake?apikey='+CL.pub;
-const KA='0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // без I, L, O, U — их легко спутать
-const keyChk=s=>{let c=0;for(let i=0;i<s.length;i++)c+=(2*i+1)*KA.indexOf(s[i]);return KA[c%32]};   // нечётные веса: ловят любую замену одного знака
-function keyNew(){const b=new Uint8Array(19);crypto.getRandomValues(b);let s='';for(const x of b)s+=KA[x&31];return s+keyChk(s)}
-function keyNorm(t){const s=String(t||'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
- return s.length===20&&[...s].every(c=>KA.includes(c))&&keyChk(s.slice(0,19))===s[19]?s:''}
-const keyFmt=s=>String(s||'').replace(/(.{5})(?=.)/g,'$1-');
-let CK=(()=>{try{return keyNorm(localStorage.getItem('aspcad.cloud')||'')}catch(e){return''}})();
-function keySet(k){k=k||'';if(k!==CK){for(const d of DOCS.list)docUnlink(d);saveDocs();renderDocBar()}CK=k;
- try{if(k)localStorage.setItem('aspcad.cloud',k);else localStorage.removeItem('aspcad.cloud')}catch(e){}}
+try{localStorage.removeItem('aspcad.cloud')}catch(e){}   // ключ облака из 1.7.16 больше не нужен
 function uuid4(){const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
@@ -2225,15 +2215,14 @@ async function clMcp(fn,args){const ns=await mcpNS();if(!ns)throw CErr('nomcp');
  let rows;try{rows=mcpRows(res)}catch(e){throw CErr('http','ответ облака не разобран')}
  const row=Array.isArray(rows)&&rows[0];if(!row||!('r' in row))throw CErr('http','пустой ответ');return row.r}
 const clCall=(fn,args)=>inClaude()?clMcp(fn,args):clRest(fn,args);
-const cloud={list:k=>clCall('aspcad_list',{p_key:k||CK}),get:id=>clCall('aspcad_get',{p_key:CK,p_id:id}),
- put:(name,data,base,force,op)=>clCall('aspcad_put',{p_key:CK,p_name:name,p_data:data,p_base:base||null,p_force:!!force,p_op:op||null}),
- del:id=>clCall('aspcad_del',{p_key:CK,p_id:id}),ren:(id,name)=>clCall('aspcad_ren',{p_key:CK,p_id:id,p_name:name})};
+const K=CL.key,cloud={list:()=>clCall('aspcad_list',{p_key:K}),get:id=>clCall('aspcad_get',{p_key:K,p_id:id}),
+ put:(name,data,base,force,op)=>clCall('aspcad_put',{p_key:K,p_name:name,p_data:data,p_base:base||null,p_force:!!force,p_op:op||null}),
+ del:id=>clCall('aspcad_del',{p_key:K,p_id:id}),ren:(id,name)=>clCall('aspcad_ren',{p_key:K,p_id:id,p_name:name})};
 function errText(e){const c=e&&e.code;return({
  net:'Нет связи с облаком. Проверьте интернет и повторите.',
  sleep:inClaude()?'Облако уснуло после простоя. Нажмите «Разбудить облако» — откроется служебная страница; вернитесь сюда и нажмите «Повторить».'
   :'Облако не ответило за минуту — бесплатный сервер мог уснуть после долгого простоя. Повторите чуть позже.',
  busy:'Облако занято — повторите через минуту.',
- bad_key:'Ключ облака не подходит. Проверьте его: «Файл» → «Открыть…» → «Ключ облака».',
  bad_name:'Название — от 1 до 120 символов.',bad_data:'Документ повреждён — сохранить его в облако нельзя.',
  too_big:'Документ больше 4 МБ — сохраните его файлом.',too_big_here:'Документ слишком большой для сохранения из claude.ai — сохраните его в приложении или файлом.',
  too_many:'В облаке уже 500 документов — удалите ненужные.',quota:'Облако заполнено — удалите ненужные документы.',
@@ -2257,8 +2246,8 @@ const IC_BIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 // ---------- окно облака ----------
 let CM=null,LIST=[],CQ='';
 function cmShow(h){const b=$('#cBox');b.innerHTML=h;b.classList.remove('busy');$('#cModal').hidden=false}
-function cmHide(){$('#cModal').hidden=true;$('#cBox').innerHTML='';const r=CM&&CM.res;CM=null;wakeNote=null;if(r)r(false)}
-function cmCancel(){if(CM&&CM.k==='newkey'){connDone();return}const r=CM&&CM.res;if(r){CM.res=null;r(false)}else cmHide()}
+function cmHide(){$('#cModal').hidden=true;$('#cBox').innerHTML='';CM=null;wakeNote=null}
+function cmCancel(){cmHide()}
 function cMsg(t,err,html){const m=$('#cMsg');if(!m)return;m.className='cmsg'+(err?' err':'');if(html)m.innerHTML=html;else m.textContent=t||''}
 // пока идёт запрос, кнопки окна недоступны; чтение (closable) можно прервать — закрыть окно, запись — нельзя
 function cBusy(on,t,closable){const b=$('#cBox');if(!b)return;b.classList.toggle('busy',!!on);if(CM)CM.lock=!!on&&!closable;
@@ -2269,8 +2258,7 @@ function cFail(e,retry){let h=esc(errText(e));
  if(e&&(e.code==='noconn'||e.code==='nomcp'))h+=` <a class="lnk" href="${CL_SITE}" target="_blank" rel="noopener">Открыть сайт</a>`;
  if(retry&&!/^(bad_|too_|not_found|quota)/.test(e&&e.code||''))h+=' <button class="lnk" data-c="retry">Повторить</button>';
  if(CM)CM.retry=retry||null;cMsg('',1,h)}
-const cloudLine=()=>`<div class="cst" id="cSt">${CK?`<span>Облако подключено · ключ …${esc(CK.slice(-4))}</span><button class="lnk" data-c="key">Ключ облака</button>`
- :'<span>Облако на этом устройстве не подключено</span><button class="lnk" data-c="conn">Подключить</button>'}</div>`;
+const cloudLine=()=>'<div class="cst" id="cSt">Облако одно на все ваши устройства: что сохранено здесь, открывается и там.</div>';
 // ---- «Сохранить»: название обязательно, по умолчанию — то, что ввели для этого документа раньше ----
 function saveDlg(nm){const d=curDoc();if(!d)return;if(CM&&CM.k==='save'&&nm===undefined){const i=$('#cName');if(i)i.focus();return}
  const v=nm!==undefined?nm:(d.nm||'');CM={k:'save',doc:d.id};
@@ -2281,7 +2269,6 @@ function saveDlg(nm){const d=curDoc();if(!d)return;if(CM&&CM.k==='save'&&nm===un
  const i=$('#cName');i.focus();i.select()}
 function typedName(){const i=$('#cName'),nm=cleanName(i&&i.value);if(!nm){cMsg('Введите название документа',1);if(i){i.classList.add('bad');i.focus()}}return nm}
 async function savePut(){const nm=typedName();if(!nm)return;
- if(!CK){const ok=await connectDlg();saveDlg(nm);if(!ok)return}
  await putNow(nm,false)}
 async function putNow(nm,force){const d=DOCS.list.find(x=>x.id===(CM&&CM.doc))||curDoc();if(!d)return;
  const js=stateJSON(),same=!!(d.ci&&d.nm&&d.nm.toLowerCase()===nm.toLowerCase());cBusy(true,'Сохранение в облако…');let r;
@@ -2302,7 +2289,6 @@ function saveAsFile(){const nm=typedName();if(!nm)return;const d=curDoc();if(d){
 async function openDlg(){CM={k:'open'};CQ='';
  cmShow(`<h3 id="cT">Открыть документ</h3><div id="cWrap"></div><p class="cmsg" id="cMsg" role="status" aria-live="polite"></p>
  <div class="row"><button class="btn" data-c="x">Закрыть</button><button class="btn" data-c="fileopen">Открыть файл…</button></div>${cloudLine()}`);
- if(!CK){$('#cWrap').innerHTML='<div class="cempty"><p>Облако на этом устройстве не подключено. Подключите его, чтобы открывать документы, сохранённые на других устройствах.</p><button class="btn pri" data-c="conn">Подключить облако</button></div>';return}
  await listLoad()}
 async function listLoad(){const w=$('#cWrap');if(!w)return;w.innerHTML='<div class="clist" id="cL"><div class="cempty">Загрузка списка…</div></div>';cMsg('');
  cBusy(true,'',1);let a;try{a=await cloud.list()}catch(e){if(!CM||CM.k!=='open')return;cBusy(false);w.innerHTML='';cFail(e,listLoad);return}
@@ -2310,7 +2296,7 @@ async function listLoad(){const w=$('#cWrap');if(!w)return;w.innerHTML='<div cla
  w.innerHTML=(LIST.length>6?`<input type="search" id="cQ" placeholder="Поиск по названию" autocomplete="off" value="${esc(CQ)}">`:'')+'<div class="clist" id="cL" role="list"></div>';listDraw()}
 function listDraw(){const L=$('#cL');if(!L)return;const q=CQ.trim().toLowerCase(),v=q?LIST.filter(x=>String(x.name).toLowerCase().includes(q)):LIST,
  open=new Set(DOCS.list.map(d=>d.ci).filter(Boolean));
- L.innerHTML=!LIST.length?'<div class="cempty">В облаке пока нет документов. Сохраните схему: «Файл» → «Сохранить…».</div>':!v.length?'<div class="cempty">Ничего не найдено</div>'
+ L.innerHTML=!LIST.length?'<div class="cempty">В облаке пока нет документов. Сохраните схему: «Файл» → «Сохранить…» → «Сохранить в облако».</div>':!v.length?'<div class="cempty">Ничего не найдено</div>'
   :v.map(x=>`<div class="ci" role="listitem"><button class="co" data-open="${esc(x.id)}"><b>${esc(x.name)}</b><small>${esc(fmtWhen(x.updated_at))} · ${esc(fmtSize(+x.size||0))}${open.has(x.id)?' · открыт':''}</small></button>`
   +`<button class="ib" data-ren="${esc(x.id)}" aria-label="Переименовать «${esc(x.name)}»" title="Переименовать">${IC_PEN}</button>`
   +`<button class="ib dng" data-del="${esc(x.id)}" aria-label="Удалить «${esc(x.name)}» из облака" title="Удалить из облака">${IC_BIN}</button></div>`).join('')}
@@ -2335,35 +2321,6 @@ async function delCloud(id){const it=LIST.find(x=>x.id===id);if(!it)return;
  if(!await ask('Удалить из облака?','«'+it.name+'» будет удалён из облака на всех устройствах. Это нельзя отменить. Открытая на этом устройстве копия останется.',[{t:'Отмена',v:0},{t:'Удалить',v:1,pri:1}]))return;
  cBusy(true,'Удаление…');try{await cloud.del(id)}catch(e){cBusy(false);cFail(e,()=>delCloud(id));return}cBusy(false);
  for(const d of DOCS.list)if(d.ci===id)docUnlink(d);saveDocs();renderDocBar();LIST=LIST.filter(x=>x.id!==id);listDraw();cMsg('Удалён из облака: «'+it.name+'»')}
-// ---- подключение облака: новый ключ или ключ с другого устройства ----
-function connectDlg(){return new Promise(res=>{CM={k:'conn',res};
- cmShow(`<h3 id="cT">Подключить облако</h3><p>Документы будут храниться в облаке и открываться на любом устройстве — в приложении, на сайте и в claude.ai. Доступ к ним даёт <b>ключ облака</b>.</p>
- <div class="csec"><b>Это первое устройство</b><p>Создайте облако — появится ключ. Сохраните его: он нужен, чтобы открыть документы на других устройствах.</p><button class="btn pri" data-c="new">Создать облако</button></div>
- <div class="csec"><b>Облако уже есть на другом устройстве</b><p>Введите его ключ. На том устройстве он здесь: «Файл» → «Открыть…» → «Ключ облака».</p>
- <input type="text" id="cKeyIn" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" enterkeyhint="go">
- <div class="row"><button class="btn" data-c="use">Подключить по ключу</button></div></div>
- <p class="cmsg" id="cMsg" role="status" aria-live="polite"></p><div class="row"><button class="btn" data-c="x">Отмена</button></div>`)})}
-function keyCreate(){const k=keyNew();keySet(k);CM.k='newkey';
- cmShow(`<h3 id="cT">Облако создано</h3><p>Ваш ключ облака:</p><div class="ckey"><code id="cKey">${keyFmt(k)}</code><button class="btn" data-c="copy">Копировать</button></div>
- <p>Сохраните ключ — например, отправьте его себе в мессенджер. Без него документы не открыть на другом устройстве. Ключ всегда можно посмотреть: «Файл» → «Открыть…» → «Ключ облака». Храните его как пароль.</p>
- <p class="cmsg" id="cMsg" role="status" aria-live="polite"></p><div class="row"><button class="btn pri" data-c="done">Ключ сохранён — продолжить</button></div>`)}
-function connDone(){const r=CM&&CM.res;if(CM){CM.res=null;CM.k='conn'}if(r)r(true);else cmHide()}
-async function keyUse(){const i=$('#cKeyIn'),k=keyNorm(i&&i.value);
- if(!k){cMsg('Ключ введён с ошибкой. Он состоит из 20 знаков — цифр и латинских букв: XXXXX-XXXXX-XXXXX-XXXXX.',1);if(i)i.focus();return}
- cBusy(true,'Проверка ключа…',1);let a;try{a=await cloud.list(k)}catch(e){if(!CM||CM.k!=='conn')return;cBusy(false);cFail(e,keyUse);return}if(!CM||CM.k!=='conn')return;cBusy(false);
- keySet(k);toast('Облако подключено'+(Array.isArray(a)?': документов — '+a.length:''));connDone()}
-async function connFrom(back){const ok=await connectDlg();back(ok)}
-function keyDlg(back){CM={k:'key',back};
- cmShow(`<h3 id="cT">Ключ облака</h3><p>Этот ключ открывает ваши документы в облаке. На другом устройстве: «Файл» → «Открыть…» → «Подключить облако» → введите ключ.</p>
- <div class="ckey"><code id="cKey">${keyFmt(CK)}</code><button class="btn" data-c="copy">Копировать</button></div><p>Храните ключ как пароль: кто его знает, тот видит и может менять документы.</p>
- <p class="cmsg" id="cMsg" role="status" aria-live="polite"></p><div class="row"><button class="btn dng" data-c="forget">Отключить на этом устройстве</button><button class="btn pri" data-c="back">Готово</button></div>`)}
-async function keyForget(){const back=CM&&CM.back;
- if(!await ask('Отключить облако на этом устройстве?','Документы в облаке останутся. Чтобы снова открыть их здесь, понадобится ключ облака — сохраните его, если ещё не сохранили.',[{t:'Отмена',v:0},{t:'Отключить',v:1,pri:1}]))return;
- keySet('');toast('Облако на этом устройстве отключено');if(back)back();else cmHide()}
-async function keyCopy(){const t=keyFmt(CK);let ok=false;
- try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
- if(!ok)try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e){}
- if(ok)cMsg('Ключ скопирован');else{const c=$('#cKey');if(c){const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r)}cMsg('Скопируйте выделенный ключ вручную',1)}}
 // окно ввода текста поверх окна облака (для переименования)
 function askText(title,text,val,okT){return new Promise(res=>{const m=$('#modal'),p=$('#mP'),b=$('#mB');$('#mT').textContent=title;p.textContent=text;
  const inp=document.createElement('input');inp.type='text';inp.id='mIn';inp.maxLength=120;inp.value=val||'';inp.autocomplete='off';p.after(inp);b.innerHTML='';
@@ -2373,16 +2330,12 @@ function askText(title,text,val,okT){return new Promise(res=>{const m=$('#modal'
 // ---------- события окна ----------
 $('#cBox').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.open){openCloud(b.dataset.open);return}if(b.dataset.ren){renCloud(b.dataset.ren);return}if(b.dataset.del){delCloud(b.dataset.del);return}
- const c=b.dataset.c,k=CM&&CM.k;
+ const c=b.dataset.c;
  if(c==='x')cmCancel();else if(c==='put')savePut();else if(c==='file')saveAsFile();else if(c==='fileopen'){cmHide();$('#fileIn').click()}
- else if(c==='conn'){if(k==='save'){const nm=cleanName($('#cName').value);connFrom(()=>saveDlg(nm))}else connFrom(()=>openDlg())}
- else if(c==='key'){if(k==='save'){const nm=cleanName($('#cName').value);keyDlg(()=>saveDlg(nm))}else keyDlg(()=>openDlg())}
- else if(c==='back'){const f=CM&&CM.back;if(f)f();else cmHide()}else if(c==='forget')keyForget();else if(c==='copy')keyCopy();
- else if(c==='new')keyCreate();else if(c==='use')keyUse();else if(c==='done')connDone();
  else if(c==='retry'){const r=CM&&CM.retry;if(r){CM.retry=null;cMsg('');r()}}});
 $('#cBox').addEventListener('keydown',ev=>{if(ev.key!=='Enter'||$('#cBox').classList.contains('busy'))return;
- if(ev.target.id==='cName'){ev.preventDefault();savePut()}else if(ev.target.id==='cKeyIn'){ev.preventDefault();keyUse()}});
-$('#cBox').addEventListener('input',ev=>{const t=ev.target;if(t.id==='cName'||t.id==='cKeyIn'){t.classList.remove('bad');const m=$('#cMsg');if(m&&m.classList.contains('err'))cMsg('')}
+ if(ev.target.id==='cName'){ev.preventDefault();savePut()}});
+$('#cBox').addEventListener('input',ev=>{const t=ev.target;if(t.id==='cName'){t.classList.remove('bad');const m=$('#cMsg');if(m&&m.classList.contains('err'))cMsg('')}
  else if(t.id==='cQ'){CQ=t.value;listDraw()}});
 $('#cModal').addEventListener('click',ev=>{if(ev.target.id==='cModal'&&!(CM&&CM.lock))cmCancel()});
 document.addEventListener('keydown',ev=>{if(ev.key!=='Escape'||$('#cModal').hidden||!$('#modal').hidden)return;ev.stopPropagation();
