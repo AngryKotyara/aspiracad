@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.17',APP_BUILD=25;
+<script>var APP_VER='1.7.18',APP_BUILD=26;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -376,7 +376,7 @@ function blankState(){return{v:2,seq:0,
  els:[],act:'3',alt:null,
  set:{vmin:12,vFlat:18,ang:60,vmax:22,target:18,vClean:10,vNoFlat:8,dMin:100},
  calc:{meth:'ref',t:20,p:101.325,rough:.1,reserve:10,leak:5,leakM:.15,hVac:50,etaFan:.6,etaDrive:.95,etaBear:.98,tol:5,angSrc:60,crop:'all',v:2},
- sheet:{fmt:'A3',orient:'L',scale:0,proj:'iso',mode:'proj',showD:true,showL:true,showSec:true,showQ:false,showAng:false,showModel:true,showNames:false,showFlow:true,showFl:false,xGap:true,spec:true,secT:true,xStamp:true,off:null,specPos:null,secPos:null,lbl:'shelf',showElev:true,showTtl:true,sys:'',
+ sheet:{fmt:'A3',orient:'L',scale:0,proj:'iso',mode:'proj',showD:true,showL:true,showSec:true,showQ:false,showAng:false,showModel:true,showNames:false,flowArr:false,elevOn:false,secTick:true,xGap:true,spec:true,secT:true,xStamp:true,off:null,specPos:null,secPos:null,lbl:'shelf',showElev:true,showTtl:true,sys:'',
   stamp:{code:'01-ПУ',obj:'',title:'Схема системы ПУ1',stage:'Р',sheet:'1',sheets:'1',org:'',dev:'',chk:'',nctr:'',appr:'',date:today()}}}}
 let S=blankState();
 // ---------- две сети: 3D-модель и отдельная 2D-схема ----------
@@ -823,9 +823,9 @@ function scaleK(C,G,z){const N=+S.sheet.scale;if(N>0)return{k:1000/N,N};const kf
 // tee lengths as entered: straight / branch (flange to flange along the outer wall, or axis / inner wall)
 const teeTxt=e=>(num(e.lm)>0?fmt(num(e.lm),2):'авто')+'/'+(num(e.lb)>0?({axis:'по оси ',in:'внутр. '}[e.lbm||'axis']||'')+fmt(num(e.lb),2):'авто')+' м';   // ответвление без пометки — фланец–фланец
 function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.filter(Boolean).join(', ');
- rows.push([F.pos||'ПУ1',EQN.fan+(()=>{const t=[];const q=num(F.q)||C.total;if(q)t.push('L='+fmt0(q)+' м³/ч');if(F.p)t.push('P='+F.p+' Па');if(F.n)t.push('N='+F.n+' кВт');if(F.rpm)t.push('n='+F.rpm+' об/мин');return t.length?', '+t.join(', '):''})(),F.model||'','1','шт.']);
+ rows.push([F.pos||'ПУ1',EQN.fan+(()=>{const t=[];const q=num(F.q)||C.total;if(q)t.push('Q='+fmt0(q)+' м³/ч');if(F.p)t.push('P='+F.p+' Па');if(F.n)t.push('N='+F.n+' кВт');if(F.rpm)t.push('n='+F.rpm+' об/мин');return t.length?', '+t.join(', '):''})(),F.model||'','1','шт.']);
  for(const t of['cyclone','filter'])for(const e of S.els.filter(x=>x.type===t)){const cy=t==='cyclone'&&cycOf(e),sc=sm.get(C.secOf[e.id]),qcy=C.sepIn&&C.sepIn[e.id]!=null?C.sepIn[e.id]:sc?sc.q:0,dpc=cy&&qcy>0?Math.round(cycDp(cy,qcy,calcRho(),C.side[e.id]==='out'&&!childAt(e.id,'in')).dp/10)*10:0;rows.push([e.pos||'',ext([EQN[t],dpc?'ΔP≈'+dpc+' Па':e.dp?'ΔP='+e.dp+' Па':'']),e.model||'','1','шт.'])}
- S.els.filter(x=>x.type==='source').sort((a,b)=>String(a.pos).localeCompare(String(b.pos),'ru',{numeric:true})).forEach(e=>rows.push([e.pos||'',ext([e.name||'Оборудование',srcQ(e).q?'L='+fmt0(srcQ(e).q)+' м³/ч':'']),'','1','шт.']));
+ S.els.filter(x=>x.type==='source').sort((a,b)=>String(a.pos).localeCompare(String(b.pos),'ru',{numeric:true})).forEach(e=>rows.push([e.pos||'',ext([e.name||'Оборудование',srcQ(e).q?'Q='+fmt0(srcQ(e).q)+' м³/ч':'']),'','1','шт.']));
  const dl={},ag={},addA=k=>{ag[k]=(ag[k]||0)+1};
  for(const e of S.els){const D=dOf(e.id);
   if(e.type==='duct')dl[D]=(dl[D]||0)+(num(e.len)||0);
@@ -839,7 +839,7 @@ function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.
  Object.keys(ag).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).forEach(k=>rows.push(['',k,'',String(ag[k]),'шт.']));
  return rows}
 function secTable(C,inter,T){const info=C.secs;if(!info.length||!T.sec)return'';const h=T.secH,x=T.sec.x,y=T.sec.y;
- const cols=[12,20,16,16,20],hd=['№ уч.','L, м³/ч','⌀, мм','l, м','v, м/с'];let s=`<g data-tb="sec"><rect x="${f2(x)}" y="${f2(y)}" width="84" height="${h}" fill="#fff" stroke="#000" stroke-width="${TH}"/>`+txt(x+42,y-2,'Таблица участков сети',3.5,'text-anchor="middle"');
+ const cols=[12,20,16,16,20],hd=['№ уч.','Q, м³/ч','⌀, мм','l, м','v, м/с'];let s=`<g data-tb="sec"><rect x="${f2(x)}" y="${f2(y)}" width="84" height="${h}" fill="#fff" stroke="#000" stroke-width="${TH}"/>`+txt(x+42,y-2,'Таблица участков сети',3.5,'text-anchor="middle"');
  let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);s+=txt(cx+w/2,y+6.4,hd[i],2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+84,y+10),TH);
  info.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+84,yy),TN);const v=[secNm(c),c.q?fmt0(c.q):'—',String(c.d),fmt(c.len,1),c.v?fmt(c.v,1):'—'];let cx=x;v.forEach((t,j)=>{s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})});
  return s+(inter?`<rect class="hitf" data-tb="sec" x="${f2(x)}" y="${f2(y-6)}" width="84" height="${h+6}"/>`:'')+'</g>'}
@@ -926,6 +926,24 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
  // ⌀ и l — над полкой линии-выноски, L — под полкой, номер участка — в кружке на конце полки; выноска со стрелкой у трубы (ГОСТ 21.602 п. 4.9, ГОСТ 2.316)
  // obstacles near a box only: the candidates of one label are tested against these short lists
  const nearOf=bx=>({O:OBS.filter(o=>hitR(o,bx,1.6)),Sg:SEGS.filter(q=>segHit(q.a,q.b,bx))}),badN=(R,N)=>{let n=0;for(const o of N.O)if(hitR(o,R,1.2))n+=3;const Ri={x0:R.x0+.2,y0:R.y0+.2,x1:R.x1-.2,y1:R.y1-.2};for(const q of N.Sg)if(segHit(q.a,q.b,Ri))n+=1;return n};
+ // номер участка в кружке: никогда не ложится на другой номер; у трубы тесно — уходит на линию-выноску со стрелкой у трубы
+ const CIR=[],cirHit=(c,r)=>CIR.some(q=>Math.hypot(q.x-c.x,q.y-c.y)<q.r+r+.5);
+ const numPlace=(segs,no)=>{const r=nmR(String(no));let pk=null,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const sg6=segs.filter(sg=>sg.l>=1.2).slice(0,6);
+  for(const sg of sg6){x0=Math.min(x0,sg.a.x,sg.b.x);x1=Math.max(x1,sg.a.x,sg.b.x);y0=Math.min(y0,sg.a.y,sg.b.y);y1=Math.max(y1,sg.a.y,sg.b.y)}
+  for(const d of[0,5,9,14,20,28,38]){const e=d+2*r+3,N=nearOf({x0:x0-e,y0:y0-e,x1:x1+e,y1:y1+e});   // препятствия только вокруг этого кольца
+   for(const sg of sg6){const u=norm(sub(sg.b,sg.a)),pp=perp(u),dirs=d?[pp,mul(pp,-1),norm(add(pp,u)),norm(sub(pp,u)),mul(norm(add(pp,u)),-1),mul(norm(sub(pp,u)),-1)]:[pp,mul(pp,-1)];
+    for(const t of d?[.5,.3,.7]:[.5,.35,.65,.2,.8])for(const dir of dirs){const P=add(sg.a,mul(sub(sg.b,sg.a),t)),c=add(P,mul(dir,d?d+r:r+.9));let b=d*.08+Math.abs(t-.5)*.3;if(pk&&b>=pk.b)continue;if(cirHit(c,r))continue;
+     const R={x0:c.x-r,y0:c.y-r,x1:c.x+r,y1:c.y+r},Ri={x0:R.x0+.15,y0:R.y0+.15,x1:R.x1-.15,y1:R.y1-.15};
+     for(const o of N.O)if(hitR(o,R,.6)){b+=10;if(pk&&b>=pk.b)break}if(pk&&b>=pk.b)continue;
+     for(const q of N.Sg)if(segHit(q.a,q.b,Ri)){b+=6;if(pk&&b>=pk.b)break}if(pk&&b>=pk.b)continue;
+     if(d){const P2=add(P,mul(dir,.6)),E=add(P,mul(dir,d));for(const q of N.Sg)if(q.id!==sg.id&&segIntersect(q.a,q.b,P2,E))b+=4;for(const o of N.O)if(segHit(P2,E,{x0:o.x0+.3,y0:o.y0+.3,x1:o.x1-.3,y1:o.y1-.3}))b+=4}
+     if(!pk||b<pk.b)pk={c,r,P,dir,d,b};if(b<.5)return pk}}
+   if(pk&&pk.b<1)return pk}
+  return pk};
+ const drawNum=(pk,no)=>{if(!pk)return'';const{c,r,P,dir,d}=pk;let g='';
+  if(d){const E=add(P,mul(dir,d)),pp=perp(dir),ab=add(P,mul(dir,1.7));g+=ln(P,E,TN)+pth(`M${f2(P.x)} ${f2(P.y)}L${f2(ab.x+pp.x*.42)} ${f2(ab.y+pp.y*.42)}L${f2(ab.x-pp.x*.42)} ${f2(ab.y-pp.y*.42)}Z`,TN,'fill="#000"');SEGS.push({id:'lead',a:add(P,mul(dir,.6)),b:E})}
+  g+=`<circle class="no" cx="${f2(c.x)}" cy="${f2(c.y)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(c.x,c.y+1.05,String(no),2.2,'text-anchor="middle"');
+  OBS.push({x0:c.x-r,y0:c.y-r,x1:c.x+r,y1:c.y+r});CIR.push({x:c.x,y:c.y,r});return`<g class="snum">${g}</g>`};
  const S45=[Math.SQRT1_2,Math.SQRT1_2],S60=[.5,.866],SHDIR=[[1,-1,S45],[-1,-1,S45],[1,1,S45],[-1,1,S45],[1,-1,S60],[-1,-1,S60],[1,1,S60],[-1,1,S60]];
  const nmR=t=>Math.max(2.2,tw(t,2.2)/2+.55),shelfPick=(segs,ttOf,bot,no)=>{let pk=null;const r=no?nmR(String(no)):2.2;
   for(const sg of segs.slice(0,4)){if(sg.l<2.5)continue;const top=ttOf(sg),w0=Math.max(tw(top,2.5),tw(bot,2.5),1.5)+1.6,ww=w0+(no?2*r:0),u=norm(sub(sg.b,sg.a)),hu=top?3.3:0,hd=bot?3.9:0,ext=11.5+ww+5,
@@ -933,43 +951,49 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
    for(const ll of[5,8,11.5])for(const t of[.5,.35,.65,.22,.78])for(const[dx,dy,a]of SHDIR){const d=V(dx*a[0],dy*a[1]);if(Math.abs(d.x*u.x+d.y*u.y)>.92)continue;
     const P=add(sg.a,mul(sub(sg.b,sg.a),t)),Q=add(P,mul(d,ll)),ex=Q.x+dx*ww,R={x0:Math.min(Q.x,ex),y0:Q.y-Math.max(hu,no?r:0)-.3,x1:Math.max(Q.x,ex),y1:Q.y+Math.max(hd,no?r:0)+.3},P2=add(P,mul(d,1.2));
     let b=badN(R,N)*10;for(const q of N.O)if(segHit(P2,Q,{x0:q.x0+.3,y0:q.y0+.3,x1:q.x1-.3,y1:q.y1-.3}))b+=10;for(const q of N.Sg)if(segIntersect(q.a,q.b,P2,Q))b+=q.id==='lead'?8:6;
+    if(no&&cirHit(V(Q.x+dx*(w0+r),Q.y),r))b+=1000;   // номера участков друг на друга не ложатся
     b+=(ll-5)*.06+Math.abs(t-.5)*.5+(dy>0?.1:0)+(a[0]<.6?.15:0);if(!pk||b<pk.b)pk={P,Q,dx,R,b,sg,w0,top};if(b<1)return pk}}
   return pk};
  const drawShelf=(sp,tt,bot,no)=>{const{P,Q,dx,w0}=sp,r=no?nmR(String(no)):2.2,ex=Q.x+dx*w0,u=norm(sub(P,Q)),pp=perp(u),ab=sub(P,mul(u,1.7)),xc=Q.x+dx*w0/2;
   let g=ln(Q,P,TN)+pth(`M${f2(P.x)} ${f2(P.y)}L${f2(ab.x+pp.x*.42)} ${f2(ab.y+pp.y*.42)}L${f2(ab.x-pp.x*.42)} ${f2(ab.y-pp.y*.42)}Z`,TN,'fill="#000"')+ln(Q,V(ex,Q.y),TN);
   if(tt)g+=txt(xc,Q.y-.9,tt,2.5,'text-anchor="middle"');if(bot)g+=txt(xc,Q.y+3.3,bot,2.5,'text-anchor="middle"');
-  if(no){const cx=ex+dx*r;g+=`<circle cx="${f2(cx)}" cy="${f2(Q.y)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(cx,Q.y+1.05,String(no),2.2,'text-anchor="middle"')}
+  if(no){const cx=ex+dx*r;CIR.push({x:cx,y:Q.y,r});g+=`<circle class="no" cx="${f2(cx)}" cy="${f2(Q.y)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(cx,Q.y+1.05,String(no),2.2,'text-anchor="middle"')}
   OBS.push(sp.R);SEGS.push({id:'lead',a:add(P,mul(sub(Q,P),.2)),b:Q},{id:'lead',a:Q,b:V(ex,Q.y)});return`<g class="slbl">${g}</g>`};
  for(const sc of C.secs){const pcs=sc.els.filter(id=>{const e=byId(id);return e.type==='duct'&&num(e.len)>0}),multi=pcs.length>1;
   // the length next to a pipe is always that pipe's own length (in a section of several pipes the section label sits on one of them)
   const ttOf=sg=>{if(hide)return'';const top=[];if(sh.showD)top.push('⌀'+sc.d);if(sh.showL){if(!multi&&sc.len)top.push('l='+fmt(sc.len,1));else if(multi&&sg&&sg.duct)top.push('l='+fmt(num(byId(sg.id).len),1))}return top.join('  ')};
-  const bot=!hide&&sh.showQ&&sc.q?'L='+fmt0(sc.q):'';if(!ttOf(null)&&!bot&&!showNo&&!(sh.showL&&multi))continue;
+  const bot=!hide&&sh.showQ&&sc.q?'Q='+fmt0(sc.q):'';if(!ttOf(null)&&!bot&&!showNo&&!(sh.showL&&multi))continue;
   const segs=[];for(const id of sc.els){const e=byId(id),r=L.el[id];if(!r||r.pts.length<2||e.type==='bend'||e.type==='source'||e.type==='cyclone'||e.type==='filter')continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>.5)segs.push({a,b,l,duct:e.type==='duct',id})}
-  segs.sort((x,y)=>(y.duct-x.duct)||(y.l-x.l));if(!segs.length){if(multi&&sh.showL&&!hide)pieceLbl.push(...pcs);continue}const wF=sg=>Math.max(tw(ttOf(sg),2.5),(showNo?5:0)+tw(bot,2.5)+1,5)+1;
-  let pick=null,compact=hide;
-  if(shelf&&!hide){const sp=shelfPick(segs,ttOf,bot,showNo?secNm(sc):0);
-   if(sp&&!(sp.b>=10&&sh.secT&&showNo)){const tt=sp.top;if(multi&&sh.showL)pieceLbl.push(...pcs.filter(id=>!(tt&&sp.sg.id===id)));if(tt||bot||showNo)net+=drawShelf(sp,tt,bot,showNo?secNm(sc):0);continue}
-   if(sp){pick=place(segs,5.4,fl=>fl?[.6,5.4]:[-5.4,-.6]);compact=true}}
-  if(!pick){pick=hide?place(segs,5.4,fl=>fl?[.6,5.4]:[-5.4,-.6]):place(segs,wF,fl=>fl?[-5.6,4.2]:[-4.2,5.6]);compact=hide;
-   if(!hide&&pick&&pick.b>=10&&sh.secT&&showNo){const p2=place(segs,5.4,fl=>fl?[.6,5.4]:[-5.4,-.6]);if(p2&&p2.b<10){pick=p2;compact=true}}}
-  const tt=pick&&!compact?ttOf(pick.sg):'';if(multi&&sh.showL&&!hide)pieceLbl.push(...pcs.filter(id=>!(tt&&pick.sg.id===id)));
-  if(!pick||(!tt&&!bot&&!showNo))continue;OBS.push(pick.R);const{m,th,fl}=pick,r=nmR(secNm(sc));let g='';
-  if(compact){const cy=fl?r+.9:-(r+.9);g+=`<circle cx="0" cy="${f2(cy)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(0,cy+1.05,secNm(sc),2.2,'text-anchor="middle"')}
-  else{if(tt)g+=txt(0,fl?4:-1.1,tt,2.5,'text-anchor="middle"');
-  if(showNo){const cx=bot?-tw(bot,2.5)/2-r-.6:0,cy=fl?-(r+.7):r+.7;g+=`<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(cx,cy+1.05,secNm(sc),2.2,'text-anchor="middle"')}
-  if(bot)g+=txt(showNo?2:0,fl?-1.1:4.2,bot,2.5,'text-anchor="middle"')}
-  net+=`<g transform="translate(${f2(m.x)} ${f2(m.y)}) rotate(${f2(th)})">${g}</g>`}
+  segs.sort((x,y)=>(y.duct-x.duct)||(y.l-x.l));
+  if(!segs.length){if(multi&&sh.showL&&!hide)pieceLbl.push(...pcs);   // участок виден точкой (труба вдоль луча зрения) — номер всё равно ставится рядом
+   if(showNo){const r0=sc.els.map(id=>L.el[id]).find(r=>r&&r.pts&&r.pts[0]);if(r0){const c0=r0.pts[0];net+=drawNum(numPlace([{a:V(c0.x-1,c0.y),b:V(c0.x+1,c0.y),l:2,duct:false,id:'pt'}],secNm(sc)),secNm(sc))}}continue}const wF=sg=>Math.max(tw(ttOf(sg),2.5),(showNo?5:0)+tw(bot,2.5)+1,5)+1;
+  const no=showNo?secNm(sc):0;
+  if(hide){if(no)net+=drawNum(numPlace(segs,no),no);continue}   // «Только номера участков»
+  let pick=null;
+  if(shelf){const sp=shelfPick(segs,ttOf,bot,no);
+   if(sp&&!(sp.b>=10&&sh.secT&&no)){const tt=sp.top,clash=!!no&&sp.b>=1000;if(multi&&sh.showL)pieceLbl.push(...pcs.filter(id=>!(tt&&sp.sg.id===id)));
+    if(tt||bot||(no&&!clash))net+=drawShelf(sp,tt,bot,clash?0:no);if(clash)net+=drawNum(numPlace(segs,no),no);continue}
+   if(sp){if(multi&&sh.showL)pieceLbl.push(...pcs);if(no)net+=drawNum(numPlace(segs,no),no);continue}}   // тесно: размеры — в таблице участков, на схеме только номер
+  pick=place(segs,wF,fl=>fl?[-5.6,4.2]:[-4.2,5.6]);
+  if(pick&&pick.b>=10&&sh.secT&&no){if(multi&&sh.showL)pieceLbl.push(...pcs);net+=drawNum(numPlace(segs,no),no);continue}
+  const tt=pick?ttOf(pick.sg):'';if(multi&&sh.showL)pieceLbl.push(...pcs.filter(id=>!(tt&&pick.sg.id===id)));
+  if(!pick||(!tt&&!bot&&!no))continue;OBS.push(pick.R);const{m,th,fl}=pick,r=nmR(String(no));let g='',apart=false;
+  if(tt)g+=txt(0,fl?4:-1.1,tt,2.5,'text-anchor="middle"');
+  if(no){const cx=bot?-tw(bot,2.5)/2-r-.6:0,cy=fl?-(r+.7):r+.7,ca=th*D2R,ac=V(m.x+cx*Math.cos(ca)-cy*Math.sin(ca),m.y+cx*Math.sin(ca)+cy*Math.cos(ca));
+   if(cirHit(ac,r))apart=true;else{CIR.push({x:ac.x,y:ac.y,r});g+=`<circle class="no" cx="${f2(cx)}" cy="${f2(cy)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(cx,cy+1.05,String(no),2.2,'text-anchor="middle"')}}
+  if(bot)g+=txt(no&&!apart?2:0,fl?-1.1:4.2,bot,2.5,'text-anchor="middle"');
+  net+=`<g transform="translate(${f2(m.x)} ${f2(m.y)}) rotate(${f2(th)})">${g}</g>`;if(apart)net+=drawNum(numPlace(segs,no),no)}
  // a section made of several pipes: each pipe carries its own length (same number as in its properties)
  for(const id of pieceLbl){const r=L.el[id];if(!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l<3)continue;
   const t='l='+fmt(num(byId(id).len),1),w=tw(t,2.2)+.8,pk=place([{a,b,l,duct:true,id}],w,fl=>fl?[.5,3.3]:[-3.3,-.5],[0,-.3,.3,-.6,.6]);if(!pk||pk.b>=30)continue;OBS.push(pk.R);
   net+=`<g transform="translate(${f2(pk.m.x)} ${f2(pk.m.y)}) rotate(${f2(pk.th)})">${txt(0,pk.fl?2.85:-1.05,t,2.2,'text-anchor="middle"')}</g>`}
- // air-flow arrows (ГОСТ 21.206): on suction toward the fan, on discharge away from it
- if(sh.showFlow!==false)for(const sc of C.secs){let bd=null;for(const id of sc.els){const e=byId(id),r=L.el[id];if(!e||e.type!=='duct'||!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>=9&&(!bd||l>bd.l))bd={a,b,l}}
+ // air-flow arrows (ГОСТ 21.206): on suction toward the fan, on discharge away from it; с 1.7.18 по умолчанию выключены (sh.flowArr)
+ if(sh.flowArr===true)for(const sc of C.secs){let bd=null;for(const id of sc.els){const e=byId(id),r=L.el[id];if(!e||e.type!=='duct'||!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>=9&&(!bd||l>bd.l))bd={a,b,l}}
   if(!bd)continue;const out=sc.kind==='out',u0=norm(sub(bd.b,bd.a)),u=out?u0:mul(u0,-1),pp=perp(u),hl=1.7,hw=.95;let pk=null;
   for(const t of[.25,.75,.15,.85,.38,.62]){const m=add(bd.a,mul(sub(bd.b,bd.a),t)),R={x0:m.x-2.1,y0:m.y-2.1,x1:m.x+2.1,y1:m.y+2.1};let bad=0;for(const o of OBS)if(hitR(o,R,.4))bad++;if(!pk||bad<pk.bad)pk={m,bad,R};if(!bad)break}
-  const tp=add(pk.m,mul(u,hl)),bs=sub(pk.m,mul(u,hl));net+=pth(`M${f2(tp.x)} ${f2(tp.y)}L${f2(bs.x+pp.x*hw)} ${f2(bs.y+pp.y*hw)}L${f2(bs.x-pp.x*hw)} ${f2(bs.y-pp.y*hw)}Z`,TN,'fill="#000"');OBS.push(pk.R)}
+  const tp=add(pk.m,mul(u,hl)),bs=sub(pk.m,mul(u,hl));net+=pth(`M${f2(tp.x)} ${f2(tp.y)}L${f2(bs.x+pp.x*hw)} ${f2(bs.y+pp.y*hw)}L${f2(bs.x-pp.x*hw)} ${f2(bs.y-pp.y*hw)}Z`,TN,'fill="#000" class="flowarr"');OBS.push(pk.R)}
  // отметки уровней осей воздуховодов (ГОСТ 21.602 п. 6.2.8; знак — ГОСТ 2.307: стрелка 90° на линии, выноска, полка; метры с тремя знаками)
- if(sh.showElev!==false){const G3=G.flat?G.g3:G;if(G3&&G3.el){const eStr=v=>{const m=Math.round(v*1000)/1000;return(Math.abs(m)<5e-4?'±':m>0?'+':'−')+fmt(Math.abs(m),3)};
+ if(sh.elevOn===true){const G3=G.flat?G.g3:G;if(G3&&G3.el){const eStr=v=>{const m=Math.round(v*1000)/1000;return(Math.abs(m)<5e-4?'±':m>0?'+':'−')+fmt(Math.abs(m),3)};
   const horiz=id=>{const e=byId(id),g=G3.el[id];if(!e||e.type!=='duct'||!g||!g.pts||g.pts.length<2)return null;const A=g.pts[0],B=g.pts[g.pts.length-1];return Math.abs(A.y-B.y)<=.005?Math.round((A.y+B.y)/2*1000):null};
   const effM=new Map(),eff=sid=>{if(effM.has(sid))return effM.get(sid);effM.set(sid,null);const sc=C.sm.get(sid);let v=null;if(sc){for(const id of sc.els){const h=horiz(id);if(h!=null){v=h;break}}if(v==null&&sc.down&&sc.down!=='fan')v=eff(C.secOf[sc.down])}effM.set(sid,v);return v};
   const mark=(cands,val)=>{const w=tw(val,2.5)+1.2;let pk=null;
@@ -989,10 +1013,12 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
  if(sh.showTtl!==false&&S.els.length){const fp=String(S.fan.pos||'').trim(),ttl=String(sh.sys||'').trim()||(/^[А-ЯЁA-Z]{1,3}\d+$/.test(fp)?fp:'ПУ1');let x0=1e9,x1=-1e9,y0=1e9;
   for(const o of OBS){if(o.fix)continue;x0=Math.min(x0,o.x0);x1=Math.max(x1,o.x1);y0=Math.min(y0,o.y0)}for(const q of SEGS){x0=Math.min(x0,q.a.x,q.b.x);x1=Math.max(x1,q.a.x,q.b.x);y0=Math.min(y0,q.a.y,q.b.y)}
   if(x0<x1){const cx=(x0+x1)/2,y=Math.max(y0-3,12-sy);net+=`<g class="systtl">${txt(cx,y,ttl,5,'text-anchor="middle"')}</g>`}}
- {const seen=[];let fg='';for(const e of S.els){if(e.parent.id==='fan')continue;const r=L.el[e.id],g=G.el[e.id];if(!r||!r.pts||!r.pts[0]||!g)continue;const j=r.pts[0];
-   let u=r.pts.length>1&&len(sub(r.pts[1],j))>.05?norm(sub(r.pts[1],j)):L.dir2(g.t);if(!u||seen.some(q=>len(sub(q,j))<.4))continue;seen.push(j);const pp=perp(u),h=1.35,gp=.32;
-   for(const sgn of[-1,1]){const c=add(j,mul(u,sgn*gp));fg+=`M${f2(c.x+pp.x*h)} ${f2(c.y+pp.y*h)}L${f2(c.x-pp.x*h)} ${f2(c.y-pp.y*h)}`}}
-  if(fg&&sh.showFl!==false)net+=pth(fg,TN*1.4)}
+ // границы расчётных участков: одна черточка поперёк трубы в начале каждого участка (у тройника — на каждой отходящей трубе)
+ if(sh.secTick!==false){const cs=C.secOf,seen=[];let fg='';for(const e of S.els){const pid=e.parent.id;if(pid==='fan'||cs[e.id]==null||cs[e.id]===cs[pid])continue;
+   const r=L.el[e.id],g=G.el[e.id];if(!r||!r.pts||!r.pts[0]||!g)continue;const j=r.pts[0],l1=r.pts.length>1?len(sub(r.pts[1],j)):0;
+   const u=l1>.05?norm(sub(r.pts[1],j)):L.dir2(g.t);if(!u)continue;const c=add(j,mul(u,Math.min(1.6,l1*.4)));if(seen.some(q=>len(sub(q,c))<.4))continue;seen.push(c);
+   const pp=perp(u),h=1.35;fg+=`M${f2(c.x+pp.x*h)} ${f2(c.y+pp.y*h)}L${f2(c.x-pp.x*h)} ${f2(c.y-pp.y*h)}`}
+  if(fg)net+=pth(fg,TN*1.4,'class="sectick"')}
  s+=`<g${inter?' id="netg"':''} transform="translate(${sx} ${sy})">${net}${hits}</g>`;
  if(!S.els.length)s+=txt((z.x0+z.x1)/2,z.y0+14,'Добавьте первый воздуховод: кнопка «Воздуховод» вверху',3.5,'text-anchor="middle" fill-opacity=".55"');
  if(T.sec)s+=secTable(C,inter,T);
@@ -1944,8 +1970,8 @@ function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"
   +FL('Масштаб',SLF('sh.scale',sh.scale||0,[[0,'Авто'+(N&&!+sh.scale?' · 1:'+N:'')],...(SCALES.includes(+sh.scale)||!+sh.scale?[]:[[+sh.scale,'1:'+sh.scale+' — нет в ГОСТ 2.302']]),...SCALES.map(x=>[x,'1:'+x+(SCALE_REC.includes(x)?' · для схем':'')])]))+(+sh.scale&&!SCALES.includes(+sh.scale)?`<div class="warn">Масштаба 1:${sh.scale} нет в ряду ГОСТ 2.302-68 — выберите стандартный.</div>`:'')+(LAST2&&LAST2.over?`<div class="warn">${+sh.scale?`При 1:${sh.scale} схема не помещается в поле листа — выберите «Авто» или мельче масштаб.`:`Схема не помещается в поле листа даже при 1:${LAST2.N} — возьмите формат крупнее${sh.fmt!=='A1'?' (A2, A1)':''} или разделите сеть на несколько листов.`}</div>`:'')
   +FL('Оборудование',SLF('sh.eqm',sh.eqm||'scale',[['scale','В масштабе — по паспортным габаритам'],['sym','Условными знаками, без масштаба']]))
   +`<p class="note">Масштабы — по ГОСТ 2.302-68; для аксонометрических схем ГОСТ 21.602-2016 рекомендует 1:50, 1:100, 1:200 — «Авто» выбирает из них, а если схема не помещается — 1:400…1:1000. Длины труб — в масштабе; фронтальная изометрия и диметрия — по ГОСТ 2.317 (по глубине 1,0 и 0,5). ${(sh.eqm||'scale')==='sym'?'Оборудование — условными знаками без масштаба (ГОСТ 21.602, п. 6.2.2).':'Вентилятор и циклоны — упрощённым контуром в масштабе схемы по паспортным габаритам (ГОСТ 21.602, п. 6.2.2 допускает упрощённые контуры); оборудование без паспортных размеров — условным знаком.'}</p>`)
-  +SECh('Обозначения',FL('Обозначение системы',TF('sh.sys',sh.sys,(/^[А-ЯЁA-Z]{1,3}\d+$/.test(String(S.fan.pos||'').trim())?String(S.fan.pos).trim():'ПУ1'),'maxlength="12"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Обозначение пишется над схемой, полное название — в основной надписи. Пусто — берётся позиция вентилятора.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Обозначение системы над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.showElev',sh.showElev!==false,'Отметки уровней осей воздуховодов')+CK('sh.xGap',sh.xGap!==false,'Разрыв дальней трубы на пересечениях (ГОСТ 21.206)')+`<p class="note">Пересечение труб без соединения показывается разрывом той, что дальше от глаза: на «2D = вид 3D» — по глубине модели, на отдельной схеме — у трубы меньшего диаметра. Убрать пересечения на отдельной схеме — кнопка «Раздвинуть».</p>`)
-  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если трубы пересекаются или знаки отсосов налезают на трубы, «Раздвинуть» повернёт ответвления и отводы на другую сторону (дальше всё отражается зеркально) и удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; всё отменяется одним «Отменить». Вручную: Элемент → «Сторона на схеме», «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы L, м³/ч')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.showFlow',sh.showFlow!==false,'Стрелки движения воздуха')+CK('sh.showFl',sh.showFl!==false,'Фланцы на стыках (знака нет в ГОСТ 21.205)')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
+  +SECh('Обозначения',FL('Обозначение системы',TF('sh.sys',sh.sys,(/^[А-ЯЁA-Z]{1,3}\d+$/.test(String(S.fan.pos||'').trim())?String(S.fan.pos).trim():'ПУ1'),'maxlength="12"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Обозначение пишется над схемой, полное название — в основной надписи. Пусто — берётся позиция вентилятора.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Обозначение системы над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.elevOn',sh.elevOn===true,'Отметки уровней осей воздуховодов (+12,790)')+CK('sh.xGap',sh.xGap!==false,'Разрыв дальней трубы на пересечениях (ГОСТ 21.206)')+`<p class="note">Пересечение труб без соединения показывается разрывом той, что дальше от глаза: на «2D = вид 3D» — по глубине модели, на отдельной схеме — у трубы меньшего диаметра. Убрать пересечения на отдельной схеме — кнопка «Раздвинуть».</p>`)
+  +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если трубы пересекаются или знаки отсосов налезают на трубы, «Раздвинуть» повернёт ответвления и отводы на другую сторону (дальше всё отражается зеркально) и удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; всё отменяется одним «Отменить». Вручную: Элемент → «Сторона на схеме», «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q, м³/ч')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.flowArr',sh.flowArr===true,'Стрелки движения воздуха на трубах')+CK('sh.secTick',sh.secTick!==false,'Черточка на границах участков')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
   +SECh('Положение схемы',`<p class="note">Перетащите вентилятор на схеме — вся сеть сдвинется по листу (схема не выходит за рамку).</p><div class="row"><button class="btn" data-a="center2"${sh.off&&(sh.off.x||sh.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
   +SECh('Таблицы при экспорте',`<p class="note">На рабочей схеме таблиц нет — они добавляются только в PDF, PNG и печать. Выбор можно поменять в окне экспорта.</p>`+CK('sh.spec',sh.spec,'Спецификация оборудования')+(sh.dimTbl?`<label class="chk"><input type="checkbox" checked disabled>Таблица участков сети — обязательна: размеры скрыты на схеме</label>`:CK('sh.secT',sh.secT,'Таблица участков сети'))+CK('sh.xStamp',sh.xStamp!==false,'Основная надпись (штамп)'))
   +SECh('Основная надпись',FL('Обозначение',TF('st.code',st.code))+FL('Объект',TF('st.obj',st.obj,'Элеватор …'))+FL('Наименование',TF('st.title',st.title))+FL('Стадия',TF('st.stage',st.stage))+FL('Лист',TF('st.sheet',st.sheet))+FL('Листов',TF('st.sheets',st.sheets))+FL('Организация',TF('st.org',st.org))+FL('Разработал',TF('st.dev',st.dev,'Фамилия'))+FL('Проверил',TF('st.chk',st.chk,'Фамилия'))+FL('Н. контроль',TF('st.nctr',st.nctr,'Фамилия'))+FL('Утвердил',TF('st.appr',st.appr,'Фамилия'))+FL('Дата',TF('st.date',st.date)))}
