@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.19',APP_BUILD=27;
+<script>var APP_VER='1.7.20',APP_BUILD=28;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -77,6 +77,7 @@ button{cursor:pointer}
 #lbl3 div.tg{transform:translate(-50%,-50%);font:700 11px/1.25 Inter,sans-serif;padding:1px 6px;border:0;border-radius:5px;background:#124d9e;color:#fff}
 #lbl3 div.dl{font-weight:500;font-size:10.5px;transform:translate(-50%,-50%);padding:0 4px;color:var(--mut);opacity:.9}
 #lbl3 div.d{font-weight:500;font-size:11px;transform:translate(-50%,-50%);padding:1px 5px;color:var(--mut)}
+#lbl3.notxt div:not(.pp){display:none}
 #lbl3 div.pp{transform:translate(-50%,-50%);width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;border:0;font:700 15px/1 Inter,sans-serif}
 .ovr{position:absolute;display:flex;gap:6px;z-index:2}
 .ovr.br{right:10px;bottom:10px}.ovr.tl{left:10px;top:10px;flex-wrap:wrap;max-width:calc(100% - 20px)}
@@ -316,7 +317,7 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
   <div id="vc" class="view" hidden></div>
   <div id="v3" class="view" hidden>
    <canvas id="cv3"></canvas><div id="lbl3"></div>
-   <div class="ovr tl"><button class="btn tg indep" aria-pressed="false" title="Строить 2D-схему отдельно от 3D-модели"></button></div>
+   <div class="ovr tl"><button class="btn tg indep" aria-pressed="false" title="Строить 2D-схему отдельно от 3D-модели"></button><button class="btn tg" id="txt3" aria-pressed="false" title="Скрыть все подписи — на экране только модель"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 6h14M12 6v13M4 20L20 4"/></svg><span>Без подписей</span></button></div>
    <div class="ovr bl"><button class="btn" data-cam="iso">Изо</button><button class="btn" data-cam="top">Сверху</button><button class="btn" data-cam="front">Спереди</button><button class="btn" data-cam="side">Сбоку</button><button class="btn" data-cam="fit">Вписать</button></div>
   </div>
  </section>
@@ -595,7 +596,7 @@ function compile(){const kids=new Map();for(const e of S.els){const k=e.parent.i
  // names of the sections: in a row (1, 2, 3…) or as in «Указания» п. 8.2.4 — the main line from the farthest suction point and the
  // discharge in Roman numerals (I, II…), the branches in Arabic (1, 2…)
  {const uk=!!S.set.numUk;let iT=0,iB=0;for(const s of order){s.trunk=trunk.has(s.id)||s.kind==='out';s.nm=uk?(s.trunk?roman(++iT):String(++iB)):String(s.no)}}
- const dOf=id=>{const s=sm.get(secOf[id]);return s?s.d:200};
+ const dOf=id=>{const e=byId(id);if(e&&+e.d2>0)return+e.d2;const s=sm.get(secOf[id]);return s?s.d:200};   // e.d2 — диаметр одной трубы на отдельной 2D-схеме
  return{secs:order,sm,secOf,dOf,qUp,side,total,kids,sepIn,sepLeak,qFan:total,kp,kF,lvs,bM,ref,noFlat}}
 // ---------- 3D geometry (y up, x right, z toward the viewer) ----------
 function frameFor(t){t=norm(t);let u0=Math.abs(t.z)<.9?V(0,0,-1):V(1,0,0);const u=norm(sub(u0,mul(t,dot(t,u0))));return{t,u,v:cross(t,u)}}
@@ -841,7 +842,7 @@ function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.
 function secTable(C,inter,T){const info=C.secs;if(!info.length||!T.sec)return'';const h=T.secH,x=T.sec.x,y=T.sec.y;
  const cols=[12,20,16,16,20],hd=['№ уч.','Q, м³/ч','⌀, мм','l, м','v, м/с'];let s=`<g data-tb="sec"><rect x="${f2(x)}" y="${f2(y)}" width="84" height="${h}" fill="#fff" stroke="#000" stroke-width="${TH}"/>`+txt(x+42,y-2,'Таблица участков сети',3.5,'text-anchor="middle"');
  let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);s+=txt(cx+w/2,y+6.4,hd[i],2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+84,y+10),TH);
- info.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+84,yy),TN);const v=[secNm(c),c.q?fmt0(c.q):'—',String(c.d),fmt(c.len,1),c.v?fmt(c.v,1):'—'];let cx=x;v.forEach((t,j)=>{s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})});
+ info.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+84,yy),TN);const ds=[...new Set(c.els.filter(id=>{const e=byId(id);return e&&e.type!=='source'&&e.type!=='cyclone'&&e.type!=='filter'}).map(id=>{const e=byId(id);return+e.d2>0?+e.d2:c.d}))],v=[secNm(c),c.q?fmt0(c.q):'—',ds.length?ds.join('/'):String(c.d),fmt(c.len,1),c.v?fmt(c.v,1):'—'];let cx=x;v.forEach((t,j)=>{s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})});
  return s+(inter?`<rect class="hitf" data-tb="sec" x="${f2(x)}" y="${f2(y-6)}" width="84" height="${h+6}"/>`:'')+'</g>'}
 // ---------- пересечения труб без соединения (ГОСТ 21.206-2012, табл. 1, п. 5; ГОСТ 2.411-72, п. 7) ----------
 // Две линии разных элементов, которые на листе пересекаются не в стыке. Дальняя (от наблюдателя) рисуется с разрывом.
@@ -960,23 +961,26 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
   if(no){const cx=ex+dx*r;CIR.push({x:cx,y:Q.y,r});g+=`<circle class="no" cx="${f2(cx)}" cy="${f2(Q.y)}" r="${r}" fill="#fff" stroke="#000" stroke-width="${TN}"/>`+txt(cx,Q.y+1.05,String(no),2.2,'text-anchor="middle"')}
   OBS.push(sp.R);SEGS.push({id:'lead',a:add(P,mul(sub(Q,P),.2)),b:Q},{id:'lead',a:Q,b:V(ex,Q.y)});return`<g class="slbl">${g}</g>`};
  for(const sc of C.secs){const pcs=sc.els.filter(id=>{const e=byId(id);return e.type==='duct'&&num(e.len)>0}),multi=pcs.length>1;
+  const dOfE=id=>{const e=byId(id);return e&&+e.d2>0?+e.d2:sc.d},mixed=new Set(sc.els.filter(id=>{const t=byId(id).type;return t==='duct'||t==='bend'||t==='tee'||t==='damper'}).map(dOfE)).size>1;
+  // у труб участка разные диаметры (заданы на отдельной 2D-схеме) — у каждой трубы свой ⌀ рядом
+  const pushP=ids=>{if(hide||!(multi&&sh.showL||mixed&&sh.showD))return;for(const id of ids)pieceLbl.push({id,d:mixed&&sh.showD?dOfE(id):0,l:multi&&sh.showL})};
   // the length next to a pipe is always that pipe's own length (in a section of several pipes the section label sits on one of them)
-  const ttOf=sg=>{if(hide)return'';const top=[];if(sh.showD)top.push('⌀'+sc.d);if(sh.showL){if(!multi&&sc.len)top.push('l='+fmt(sc.len,1));else if(multi&&sg&&sg.duct)top.push('l='+fmt(num(byId(sg.id).len),1))}return top.join('  ')};
-  const bot=!hide&&sh.showQ&&sc.q?'Q='+fmt0(sc.q):'';if(!ttOf(null)&&!bot&&!showNo&&!(sh.showL&&multi))continue;
+  const ttOf=sg=>{if(hide)return'';const top=[];if(sh.showD)top.push('⌀'+(sg&&sg.id?dOfE(sg.id):sc.d));if(sh.showL){if(!multi&&sc.len)top.push('l='+fmt(sc.len,1));else if(multi&&sg&&sg.duct)top.push('l='+fmt(num(byId(sg.id).len),1))}return top.join('  ')};
+  const bot=!hide&&sh.showQ&&sc.q?'Q='+fmt0(sc.q):'';if(!ttOf(null)&&!bot&&!showNo&&!(sh.showL&&multi)&&!mixed)continue;
   const segs=[];for(const id of sc.els){const e=byId(id),r=L.el[id];if(!r||r.pts.length<2||e.type==='bend'||e.type==='source'||e.type==='cyclone'||e.type==='filter')continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>.5)segs.push({a,b,l,duct:e.type==='duct',id})}
   segs.sort((x,y)=>(y.duct-x.duct)||(y.l-x.l));
-  if(!segs.length){if(multi&&sh.showL&&!hide)pieceLbl.push(...pcs);   // участок виден точкой (труба вдоль луча зрения) — номер всё равно ставится рядом
+  if(!segs.length){pushP(pcs);   // участок виден точкой (труба вдоль луча зрения) — номер всё равно ставится рядом
    if(showNo){const r0=sc.els.map(id=>L.el[id]).find(r=>r&&r.pts&&r.pts[0]);if(r0){const c0=r0.pts[0];net+=drawNum(numPlace([{a:V(c0.x-1,c0.y),b:V(c0.x+1,c0.y),l:2,duct:false,id:'pt'}],secNm(sc)),secNm(sc))}}continue}const wF=sg=>Math.max(tw(ttOf(sg),2.5),(showNo?5:0)+tw(bot,2.5)+1,5)+1;
   const no=showNo?secNm(sc):0;
   if(hide){if(no)net+=drawNum(numPlace(segs,no),no);continue}   // «Только номера участков»
   let pick=null;
   if(shelf){const sp=shelfPick(segs,ttOf,bot,no);
-   if(sp&&!(sp.b>=10&&sh.secT&&no)){const tt=sp.top,clash=!!no&&sp.b>=1000;if(multi&&sh.showL)pieceLbl.push(...pcs.filter(id=>!(tt&&sp.sg.id===id)));
+   if(sp&&!(sp.b>=10&&sh.secT&&no)){const tt=sp.top,clash=!!no&&sp.b>=1000;pushP(pcs.filter(id=>!(tt&&sp.sg.id===id)));
     if(tt||bot||(no&&!clash))net+=drawShelf(sp,tt,bot,clash?0:no);if(clash)net+=drawNum(numPlace(segs,no),no);continue}
-   if(sp){if(multi&&sh.showL)pieceLbl.push(...pcs);if(no)net+=drawNum(numPlace(segs,no),no);continue}}   // тесно: размеры — в таблице участков, на схеме только номер
+   if(sp){pushP(pcs);if(no)net+=drawNum(numPlace(segs,no),no);continue}}   // тесно: размеры — в таблице участков, на схеме только номер
   pick=place(segs,wF,fl=>fl?[-5.6,4.2]:[-4.2,5.6]);
-  if(pick&&pick.b>=10&&sh.secT&&no){if(multi&&sh.showL)pieceLbl.push(...pcs);net+=drawNum(numPlace(segs,no),no);continue}
-  const tt=pick?ttOf(pick.sg):'';if(multi&&sh.showL)pieceLbl.push(...pcs.filter(id=>!(tt&&pick.sg.id===id)));
+  if(pick&&pick.b>=10&&sh.secT&&no){pushP(pcs);net+=drawNum(numPlace(segs,no),no);continue}
+  const tt=pick?ttOf(pick.sg):'';pushP(pcs.filter(id=>!(tt&&pick.sg.id===id)));
   if(!pick||(!tt&&!bot&&!no))continue;OBS.push(pick.R);const{m,th,fl}=pick,r=nmR(String(no));let g='',apart=false;
   if(tt)g+=txt(0,fl?4:-1.1,tt,2.5,'text-anchor="middle"');
   if(no){const cx=bot?-tw(bot,2.5)/2-r-.6:0,cy=fl?-(r+.7):r+.7,ca=th*D2R,ac=V(m.x+cx*Math.cos(ca)-cy*Math.sin(ca),m.y+cx*Math.sin(ca)+cy*Math.cos(ca));
@@ -984,8 +988,8 @@ function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C)
   if(bot)g+=txt(no&&!apart?2:0,fl?-1.1:4.2,bot,2.5,'text-anchor="middle"');
   net+=`<g transform="translate(${f2(m.x)} ${f2(m.y)}) rotate(${f2(th)})">${g}</g>`;if(apart)net+=drawNum(numPlace(segs,no),no)}
  // a section made of several pipes: each pipe carries its own length (same number as in its properties)
- for(const id of pieceLbl){const r=L.el[id];if(!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l<3)continue;
-  const t='l='+fmt(num(byId(id).len),1),w=tw(t,2.2)+.8,pk=place([{a,b,l,duct:true,id}],w,fl=>fl?[.5,3.3]:[-3.3,-.5],[0,-.3,.3,-.6,.6]);if(!pk||pk.b>=30)continue;OBS.push(pk.R);
+ for(const{id,d,l:wl}of pieceLbl){const r=L.el[id];if(!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l<3)continue;
+  const t=[d?'⌀'+d:'',wl?'l='+fmt(num(byId(id).len),1):''].filter(Boolean).join('  ');if(!t)continue;const w=tw(t,2.2)+.8,pk=place([{a,b,l,duct:true,id}],w,fl=>fl?[.5,3.3]:[-3.3,-.5],[0,-.3,.3,-.6,.6]);if(!pk||pk.b>=30)continue;OBS.push(pk.R);
   net+=`<g transform="translate(${f2(pk.m.x)} ${f2(pk.m.y)}) rotate(${f2(pk.th)})">${txt(0,pk.fl?2.85:-1.05,t,2.2,'text-anchor="middle"')}</g>`}
  // air-flow arrows (ГОСТ 21.206): on suction toward the fan, on discharge away from it; с 1.7.18 по умолчанию выключены (sh.flowArr)
  if(sh.flowArr===true)for(const sc of C.secs){let bd=null;for(const id of sc.els){const e=byId(id),r=L.el[id];if(!e||e.type!=='duct'||!r||r.pts.length<2)continue;const a=r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>=9&&(!bd||l>bd.l))bd={a,b,l}}
@@ -1305,7 +1309,7 @@ function cam3(k){const b=bounds3();if(k==='iso'){C3.yaw=-.6;C3.pitch=.5}else if(
 $$('[data-cam]').forEach(b=>b.onclick=()=>cam3(b.dataset.cam));
 async function img3(){paint3();const c=document.createElement('canvas');c.width=cv3.width;c.height=cv3.height;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,c.height);g.addColorStop(0,'#eef1f3');g.addColorStop(1,'#c3ccd3');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);x.drawImage(cv3,0,0);
  const k=c.width/GL.W;x.font=`600 ${12*k}px Inter, Arial, sans-serif`;x.textBaseline='middle';
- for(const l of R3.labels){if(l.c==='pp')continue;const s=proj3(l.p);if(!s)continue;const w=x.measureText(l.t).width+10*k,h=18*k,X=s.x*k-w/2,Y=s.y*k-(l.c?h/2:h*1.2);const tg=l.c==='tg';x.fillStyle=tg?'#124d9e':'rgba(255,255,255,.88)';x.fillRect(X,Y,w,h);if(!tg){x.strokeStyle='#c2cad1';x.lineWidth=k;x.strokeRect(X,Y,w,h)}x.fillStyle=tg?'#fff':'#111';x.fillText(l.t,X+5*k,Y+h/2)}
+ for(const l of R3.labels){if(l.c==='pp'||U.no3t)continue;const s=proj3(l.p);if(!s)continue;const w=x.measureText(l.t).width+10*k,h=18*k,X=s.x*k-w/2,Y=s.y*k-(l.c?h/2:h*1.2);const tg=l.c==='tg';x.fillStyle=tg?'#124d9e':'rgba(255,255,255,.88)';x.fillRect(X,Y,w,h);if(!tg){x.strokeStyle='#c2cad1';x.lineWidth=k;x.strokeRect(X,Y,w,h)}x.fillStyle=tg?'#fff':'#111';x.fillText(l.t,X+5*k,Y+h/2)}
  x.fillStyle='#111';x.font=`600 ${14*k}px Inter, Arial, sans-serif`;x.textBaseline='top';x.fillText((S.sheet.stamp.title||'Аспирационная сеть')+' — 3D-модель',12*k,12*k);return c}
 function csv3(){const C=LAST3?LAST3.C:compile(),G=LAST3?LAST3.G:geometry(C),c=x=>fmt(x,3),rows=[['Элемент','Тип','Марка / ⌀','Начало X, м','Начало Y (отметка), м','Начало Z, м','Конец X, м','Конец Y, м','Конец Z, м','Параметры']];
  const F=G.fan;rows.push([S.fan.pos||'ПУ1','Вентилятор',S.fan.model||'',c(F.x),c(F.y),c(F.z),'','','','низ агрегата']);
@@ -1954,6 +1958,8 @@ function inspector(){const C=compile(),G=geometry(C),id=U.sel;
  if(e.type==='damper')h+=FL('ζ клапана',NF('e.zeta',e.zeta,'','0,2 · открыт'))+`<p class="note">Дроссель-клапан для увязки ветви. Диаметр — по участку. Нужный ζ для увязки показан во вкладке «Расчёт».</p>`;
  if(f2d&&U.view!=='d2')h+=f2d;
  if(sc)h+=secBlock(sc);
+ if(sc&&S.act==='2'&&['duct','bend','tee','damper'].includes(e.type)){const own=+e.d2>0;   // отдельная 2D-схема: диаметр задаётся каждой трубе от черточки до черточки
+  h+=SECh('Эта '+(e.type==='bend'?'деталь':'труба')+' на 2D-схеме',`<div class="f ftop"><span>Диаметр ${esc(code(e.id))}</span>${DPK('e.d2',own?+e.d2:'auto',sc.d,own?'⌀'+e.d2+' · только эта':'Как у участка · ⌀'+sc.d)}</div><p class="note">Меняет диаметр только этой ${e.type==='bend'?'детали':'трубы'} — от черточки до черточки. «Диаметр участка» выше меняет весь участок между тройниками. 3D-модель и расчёт не меняются.</p>`)}
  if(g)h+=SECh('Координаты, м (X · отметка · Z)',KVh('Начало',pt3(g.a))+KVh('Конец',pt3(g.b))+(e.type==='bend'&&g.R?KVh('Радиус оси',fmt(g.R*1000,0)+' мм'):''));
  h+=KVh('Далее по потоку',e.parent.id==='fan'?'Вентилятор · '+portName('fan',e.parent.port):code(e.parent.id)+' · '+portName(e.parent.id,e.parent.port));
  return h}
@@ -1998,6 +2004,7 @@ function applyF(k,el){U.mirN=0;U.folKeep=0;const[o,key]=k.split('.'),val=el.type
   else if(o==='fan'){if(['x','y','z'].includes(key)){if(!isFinite(v)||String(val).trim()==='')throw Error('Введите число.');if(Math.abs(v)>10000)throw Error('Координата — от −10 000 до 10 000 м.');S.fan[key]=v}else if(key.startsWith('dm_'))setDm(S.fan,key,val,v);else if(key==='cat')setFanCat(val);
    else if(FAN_LIM[key]){const t=String(val).trim();if(t!==''){if(!isFinite(v)||v<0)throw Error('Введите число не меньше 0.');if(v>FAN_LIM[key][0])throw Error(FAN_LIM[key][1])}S.fan[key]=t}else S.fan[key]=txtLim(val,key)}
   else if(o==='secd'||o==='sec'){const sid=o==='secd'?key:compile().secOf[id]||(id==='fan'?'out':'');if(sid==='out'){S.fan.lockOut=val!=='auto';if(val!=='auto')S.fan.dOut=+val}else{const a=byId(sid);if(a){a.lock=val!=='auto';if(val!=='auto')a.d=+val}}}
+  else if(o==='e'&&e&&key==='d2'){if(val==='auto')delete e.d2;else e.d2=+val}
   else if(o==='e'&&e){if(key==='dir'){if(val){let b;const n=keepFollow(id,()=>{b=orientDuct(id,val)});toast('Добавлен отвод '+code(b)+' — его угол и радиус можно изменить.'+(n?' Следующие элементы сохранили своё направление.':''))}}
    else if(key==='to'){if(val)U.mirN=keepFollow(id,()=>bendTo(id,val))}
    else if(key==='bdir'){const sw={left:'right',right:'left',up:'down',down:'up'};if(e.type==='tee'&&e.bdir&&sw[e.bdir]===val){U.mirN=mirrorFollow(id,()=>{e.bdir=val})}else U.mirN=keepFollow(id,()=>{e.bdir=val})}
@@ -2150,6 +2157,10 @@ try{const n=localStorage.getItem('aspcad.night');if(n==='1')setNight(true)}catch
 new ResizeObserver(()=>{if(U.view==='calc')return;if(U.view==='d2'){if(!U.fitted){U.fitted=1;fit2()}else view2()}else draw3()}).observe($('#stage'));
 if(APP){$('#fileIn').removeAttribute('accept');document.documentElement.dataset.app='1'}
 setView(hashView(),true);setTimeout(fit2,60);getDL();
+// «Без подписей»: на 3D видна только модель (подписи участков, длин, оборудования скрыты; кнопки «+» для вставки остаются). Запоминается на устройстве.
+U.no3t=(()=>{try{return localStorage.getItem('aspcad.no3t')==='1'}catch(e){return false}})();
+function sync3t(){const b=$('#txt3');if(b)b.setAttribute('aria-pressed',U.no3t?'true':'false');$('#lbl3').classList.toggle('notxt',!!U.no3t)}
+sync3t();$('#txt3').onclick=()=>{U.no3t=!U.no3t;try{localStorage.setItem('aspcad.no3t',U.no3t?'1':'0')}catch(e){}sync3t();toast(U.no3t?'Подписи на 3D скрыты — видна только модель':'Подписи на 3D показаны')};
 
 // ================= Вкладки документов: «Документ 1», «Документ 2»… =================
 // Каждый документ — отдельный проект в памяти приложения (ключ docKey(id)); у каждой вкладки своя история «Отменить».

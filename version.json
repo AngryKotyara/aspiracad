@@ -1,14 +1,15 @@
 {
  "name": "АспираCAD",
- "version": "1.7.19",
- "build": 27,
+ "version": "1.7.20",
+ "build": 28,
  "date": "2026-12-07",
- "file": "app/aspiracad-27.html",
- "size": 406625,
- "sha256": "b911c87b35ca51305acc05e6f3fc8d52f515b77cd602a00ce4f276c57ef8fb6e",
+ "file": "app/aspiracad-28.html",
+ "size": 409516,
+ "sha256": "877a0c347476e6b5889017aceb65970d6429aeae87c602527afd063fe1b8ac27",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Схема: черточка на каждом стыке элементов — каждая труба, отвод и тройник отделены"
+  "3D: кнопка «Без подписей» — на экране только модель",
+  "Отдельная 2D-схема: диаметр задаётся каждой трубе и отводу отдельно («Диаметр Э…» на вкладке «Элемент»)"
  ]
 }
