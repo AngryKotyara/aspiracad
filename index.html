@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.20',APP_BUILD=28;
+<script>var APP_VER='1.7.21',APP_BUILD=29;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -831,11 +831,11 @@ function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.
  for(const e of S.els){const D=dOf(e.id);
   if(e.type==='duct')dl[D]=(dl[D]||0)+(num(e.len)||0);
   else if(e.type==='bend'&&num(e.ang)>0.5)addA(`Отвод ${fmt(num(e.ang),0)}° ⌀${D}, R=${fmt(num(e.rd)||1.5,1)}D`);
-  else if(e.type==='tee'){const br=childAt(e.id,'branch'),lm=num(e.lm)>0,lb=num(e.lb)>0;addA(`Тройник ${fmt(num(e.ang),0)}° ⌀${D}/⌀${br?dOf(br.id):D}`+(lm||lb?', L='+teeTxt(e):''))}
+  else if(e.type==='tee'){const br=childAt(e.id,'branch'),lm=num(e.lm)>0,lb=num(e.lb)>0;const mc=childAt(e.id,'main'),Dp=mc?dOf(mc.id):D;addA(`Тройник ${fmt(num(e.ang),0)}° ⌀${D}/⌀${br?dOf(br.id):D}`+(Dp!==D?` с переходом на ⌀${Dp}`:'')+(lm||lb?', L='+teeTxt(e):''))}   // переход на проходе — часть тройника, отдельной строкой не идёт
   else if(e.type==='damper')addA('Клапан дроссельный ⌀'+D);
   else if(e.type==='exh')addA((e.kind==='defl'?'Дефлектор ⌀':'Зонт вытяжной ⌀')+D)}
  const G3=G.g3||G;for(const e of S.els)if(e.type==='cyclone'||e.type==='filter'){const g=G3.el[e.id];if(g&&g.arcs)for(const a of g.arcs)if(a>.5)addA(`Отвод ${fmt(Math.round(a),0)}° ⌀${dOf(e.id)}, R=${fmt(1.5,1)}D`)}
- for(const s of C.secs)if(s.kind==='in'&&s.down&&s.down!=='fan'&&s.downPort!=='branch'){const dn=sm.get(C.secOf[s.down]);if(dn&&dn.d!==s.d)addA(`Переход ⌀${Math.max(s.d,dn.d)}/⌀${Math.min(s.d,dn.d)}`)}
+ for(const s of C.secs)if(s.kind==='in'&&s.down&&s.down!=='fan'&&s.downPort!=='branch'&&!['tee','cyclone','filter'].includes((byId(s.down)||{}).type)){const dn=sm.get(C.secOf[s.down]);if(dn&&dn.d!==s.d)addA(`Переход ⌀${Math.max(s.d,dn.d)}/⌀${Math.min(s.d,dn.d)}`)}
  Object.keys(dl).map(Number).sort((a,b)=>a-b).forEach(d=>rows.push(['','Воздуховод круглый ⌀'+d,'','≈'+fmt(dl[d],1),'м']));
  Object.keys(ag).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).forEach(k=>rows.push(['',k,'',String(ag[k]),'шт.']));
  return rows}
@@ -1233,12 +1233,16 @@ function rayBox(o,d,e){const sy=e.sp||SYM3[e.type],k=e.size||1,a=-(e.rot||0)*D2R
 const R3={labels:[],picks:[],floor:0,fit:0};
 const COL={duct:[.64,.69,.73],fit:[.52,.58,.63],sel:[.95,.33,.12],port:[.95,.33,.12],hood:[.40,.58,.46],mach:[.45,.55,.33],motor:[.30,.33,.37],flow:[.07,.30,.62],flange:[.36,.40,.44]};
 function isDark(){const r=document.documentElement;return r.dataset.night==='1'||(r.dataset.theme!=='light'&&(r.dataset.theme==='dark'||matchMedia('(prefers-color-scheme: dark)').matches))}
-function build3(){if(!GL.ok)return;const gl=GL.gl,C=compile(),G=geometry(C);LAST3={C,G};for(const o of GL.objs)gl.deleteBuffer(o.b);GL.objs=[];R3.picks=[];R3.labels=[];
+function build3(){if(!GL.ok)return;const gl=GL.gl,C=compile(),G=geometry(C);LAST3={C,G};for(const o of GL.objs)gl.deleteBuffer(o.b);GL.objs=[];R3.picks=[];R3.labels=[];R3.cones=0;
  const sel=U.sel,push=(mb,col,em)=>{if(mb.a.length)GL.objs.push(Object.assign(upload(mb),{col,em:em?1:0}))};let fl=0;
  for(const id in G.el){const g=G.el[id],e=byId(id);if(!e)continue;const r=g.D/2,mb=new MB(),isS=id===sel;const col=isS?COL.sel:(e.type==='duct'?COL.duct:COL.fit);
   if(e.type==='duct'){if(len(sub(g.b,g.a))>1e-4)cyl(mb,g.a,g.b,r,r,22,false);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r})}
   else if(e.type==='bend'){if(g.pts.length>1&&len(sub(g.b,g.a))>1e-4){tube(mb,g.pts,r,20);for(let i=1;i<g.pts.length;i++)R3.picks.push({k:'seg',id,a:g.pts[i-1],b:g.pts[i],r})}else{sphere(mb,g.a,r*1.05);R3.picks.push({k:'ball',id,c:g.a,r})}}
-  else if(e.type==='tee'){cyl(mb,g.a,g.b,r,r,22,false);const rb=g.Db/2;cyl(mb,g.bs||g.join,g.bend,rb,rb,20,false);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,r],[g.bend,g.tb,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);
+  else if(e.type==='tee'){const mc=childAt(id,'main'),rp=mc?C.dOf(mc.id)/2000:r,ab=sub(g.b,g.a),L=len(ab),u=L>1e-6?mul(ab,1/L):g.t;let c0=g.b;
+   // смена диаметра на проходе: конус — часть самого тройника у фланца прохода, не отдельный элемент. Углы — как в расчёте:
+   // по ходу воздуха расширение (проход уже общей трубы) — диффузор 15°, сужение — конфузор 30°; длина не больше места за врезкой ответвления
+   if(Math.abs(rp-r)>5e-4&&L>.05){const half=(rp<r?15:30)/2*D2R,want=Math.abs(r-rp)/Math.tan(half),room=Math.max(.04,L-(g.foot||0)-.02);c0=sub(g.b,mul(u,Math.min(want,room,L*.9)));R3.cones++}
+   cyl(mb,g.a,c0,r,r,22,false);if(c0!==g.b)cyl(mb,c0,g.b,r,rp,22,false);const rb=g.Db/2;cyl(mb,g.bs||g.join,g.bend,rb,rb,20,false);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,rp],[g.bend,g.tb,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);
    R3.picks.push({k:'seg',id,a:g.a,b:g.b,r},{k:'seg',id,a:g.bs||g.join,b:g.bend,r:rb})}
   else if(e.type==='damper'){cyl(mb,g.a,g.b,r*1.12,r*1.12,22,true);const q=anyPerp(g.t),m=mul(add(g.a,g.b),.5);cyl(mb,add(m,mul(q,r*1.1)),add(m,mul(q,r*1.1+.16)),.015,.015,8,true);box(mb,add(m,mul(q,r*1.1+.17)),.07,.02,.02);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:r*1.2})}
   else if(e.type==='source'){cyl(mb,g.a,g.pts[1],r,r,20,false);const[h0,h1]=g.hood,t=g.t,cr=g.coneR||Math.max(.09,r*1.7),hb=new MB();
@@ -2495,7 +2499,7 @@ $('#updX').onclick=()=>{if(OTA.man)otaCfgSet({skip:OTA.man.build});hideBar()};
  OTA.st=otaState(null);paintSet();
  const c=otaCfg();if(otaCan()&&c.auto&&navigator.onLine!==false&&Date.now()-c.last>30*60e3)setTimeout(()=>otaCheck(true),3500)})();
 // read-only handle for automated checks (state, UI state, history); nothing in the app uses it
-window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2};
+window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2,L3:()=>LAST3,R3:()=>R3,C3:()=>C3};
 
 }
 </script>
