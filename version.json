@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.23",
- "build": 31,
+ "version": "1.7.24",
+ "build": 32,
  "date": "2026-12-16",
- "file": "app/aspiracad-31.html",
- "size": 442734,
- "sha256": "c963974ff2f4cb82f6b53ef2d4b7025847eb557823abbbb5057a0047653eb724",
+ "file": "app/aspiracad-32.html",
+ "size": 445258,
+ "sha256": "152f9ef95d8d1d2a1476ecafdfbe2c1564982278ef948d055d2bd6a09fce202c",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Y-образный тройник (развилка 2×15–45°) и щелевой воздухоприёмник — в палитре и в расчёте"
+  "Длинная сеть на листе: короткие элементы не короче 6 мм, вентилятор и циклон не превращаются в точку"
  ]
 }

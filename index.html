@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.23',APP_BUILD=31;
+<script>var APP_VER='1.7.24',APP_BUILD=32;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -629,6 +629,7 @@ const teeLens=(e,D,Db)=>{const a=clamp(num(e.ang)||45,10,90)*D2R,R=D/2,r=Db/2,sa
 // под углом β к оси выхода по разные стороны. Длины входов Lm (вход 1, прямой ход) и Lb (вход 2) — по оси от этой точки до фланца.
 // Входы расходятся, когда расстояние между осями 2·s·sinβ ≥ r1 + r2; по умолчанию вход — ещё один свой диаметр после этого.
 const yBeta=e=>clamp(num(e.ang)||30,10,60);
+const yMin=(y,m)=>m>0?{...y,Ls:Math.max(y.Ls,m*.3),Lm:Math.max(y.Lm,m*.8),Lb:Math.max(y.Lb,m*.8)}:y;
 const yLens=(e,D,D1,D2)=>{const b=yBeta(e)*D2R,sep=(D1+D2)/2/(2*Math.sin(b)),Ls=Math.max(.08,D/2+.03),d1=Math.max(D1,.1),d2=Math.max(D2,.1);
  return{Ls,sep,Lm:num(e.lm)>0?num(e.lm):sep+d1,Lb:num(e.lb)>0?num(e.lb):sep+d2,beta:yBeta(e),min:sep+.05}};
 // щелевой воздухоприёмник: щель вдоль трубы — по умолчанию вниз (над конвейером); у вертикальной трубы — в сторону
@@ -646,23 +647,30 @@ function arcDown(P,t,R,side){const dn=V(0,-1,0),pts=[P],angs=[];let cur=norm(t),
 function arcTurn(P,t,dst,R,mid){const pts=[P],angs=[],d=norm(dst);let cur=norm(t),E=P;if(dot(cur,d)>.9995)return{pts,angs,end:P};
  const one=to=>{const c=clamp(dot(cur,to),-1,1),a=Math.acos(c)*R2D;if(a>.5){E=arcTo(E,cur,norm(sub(to,mul(cur,c))),a,R,pts);angs.push(a)}cur=to};
  if(dot(cur,d)<-.0087){let m=add(cur,d);m=len(m)>.1?norm(m):norm(mid||V(0,1,0));one(m)}one(d);return{pts,angs,end:E}}
-function geometry(C){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dOf(id)/1000;
+// ---- 2D-лист: короткие элементы не короче SH_MIN мм листа ----
+// При мелком масштабе (длинная сеть, 1:400 и мельче) отвод ⌀200 — меньше 2 мм листа, а линии, черточки на стыках и подписи
+// остаются прежнего размера и слипаются. Схема условная (ГОСТ 21.602 — без соблюдения масштаба допускается), поэтому на листе
+// каждый элемент рисуется не короче SH_MIN мм: труба, клапан — SH_MIN; проход и ответвление тройника — 0,8·SH_MIN; радиус
+// отвода — 0,4·SH_MIN; патрубок отсоса — 0,6·SH_MIN. Подписи, таблицы и спецификация — по настоящим длинам; 3D и расчёт не меняются.
+// SHN — знаменатель масштаба последнего листа (doc2 подбирает его вместе с длинами).
+const SH_MIN=6;let SHN=0;const shMin=N=>N>0?SH_MIN*N/1000:0;
+function geometry(C,m=0){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dOf(id)/1000;
  const fanE={type:'fan',x:+F.x||0,y:+F.y||0,z:+F.z||0,rot:FANROT[F.dir]??90,size:1,sp:fanSpec(F)};G.fan=fanE;
  const visit=(owner,port,P,f,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t:f.t});return}
   const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t:f.t,D,f};G.el[e.id]=g;
-  if(e.type==='duct'){const b=add(P,mul(f.t,Math.max(0,num(e.len)||0)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
-  else if(e.type==='bend'){const a=clamp(num(e.ang)||0,0,180),R=D*bendRD(e,D*1000),n=bendNormal(f,e),steps=Math.max(2,Math.ceil(a/6)),pts=[];g.n=n;
+  if(e.type==='duct'){const b=add(P,mul(f.t,Math.max(m,num(e.len)||0)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
+  else if(e.type==='bend'){const a=clamp(num(e.ang)||0,0,180),R=Math.max(D*bendRD(e,D*1000),m*.4),n=bendNormal(f,e),steps=Math.max(2,Math.ceil(a/6)),pts=[];g.n=n;
    for(let i=0;i<=steps;i++){const s=a*i/steps*D2R;pts.push(add(add(P,mul(f.t,R*Math.sin(s))),mul(n,R*(1-Math.cos(s)))))}
    const fo=a>0.01?turnF(f,n,a*D2R):f;g.pts=pts;g.b=pts[pts.length-1];g.tOut=fo.t;g.R=R;visit(e.id,'in',g.b,fo,depth+1)}
-  else if(e.type==='tee'&&e.yt){const mc=childAt(e.id,'main'),br=childAt(e.id,'branch'),D1=mc?Dm(mc.id):D,D2=br?Dm(br.id):D,y=yLens(e,D,D1,D2),join=add(P,mul(f.t,y.Ls)),bnv=branchNormal(f,e),
+  else if(e.type==='tee'&&e.yt){const mc=childAt(e.id,'main'),br=childAt(e.id,'branch'),D1=mc?Dm(mc.id):D,D2=br?Dm(br.id):D,y=yMin(yLens(e,D,D1,D2),m),join=add(P,mul(f.t,y.Ls)),bnv=branchNormal(f,e),
     bf=turnF(f,bnv,y.beta*D2R),mf=turnF(f,mul(bnv,-1),y.beta*D2R),main=add(join,mul(mf.t,y.Lm)),bp=add(join,mul(bf.t,y.Lb));
    Object.assign(g,{yt:1,beta:y.beta,bn:bnv,b:main,pts:[P,join,main],join,bs:join,bend:bp,tb:bf.t,Db:D2,Dp:D1,Ls:y.Ls,Lm:y.Lm,Lb:y.Lb,Lo:y.Lb,Li:y.Lb,xj:y.Ls,foot:0,xm:y.Ls,Lc:y.Lb,tOut:mf.t});
    visit(e.id,'main',main,mf,depth+1);visit(e.id,'branch',bp,bf,depth+1)}
-  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,lo,xj,foot,xm,Lc}=teeLens(e,D,Db),join=add(P,mul(f.t,xj)),main=add(P,mul(f.t,Lm)),bnv=branchNormal(f,e),bf=turnF(f,bnv,clamp(num(e.ang)||45,10,90)*D2R),bp=add(join,mul(bf.t,Lb));
+  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,lo,xj,foot,xm,Lc}=teeLens(e,D,Db),join=add(P,mul(f.t,xj)),main=add(P,mul(f.t,Math.max(Lm,m*.8))),bnv=branchNormal(f,e),bf=turnF(f,bnv,clamp(num(e.ang)||45,10,90)*D2R),bp=add(join,mul(bf.t,Math.max(Lb,m*.8)));
    Object.assign(g,{bn:bnv,b:main,pts:[P,main],join,bs:add(join,mul(bf.t,lo)),bend:bp,tb:bf.t,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:f.t});visit(e.id,'main',main,f,depth+1);visit(e.id,'branch',bp,bf,depth+1)}
-  else if(e.type==='damper'){const b=add(P,mul(f.t,.25));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
-  else if(e.type==='source'&&e.slot){const L=Math.max(.1,num(e.len)||0),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(f.t,Lc)),b=add(c,mul(f.t,L));Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:f.t,sn:slotN(f.t,e),L})}
-  else if(e.type==='source'){const st=add(P,mul(f.t,Math.max(D,.15))),cr=coneR(D),he=add(st,mul(f.t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:cr,tOut:f.t})}
+  else if(e.type==='damper'){const b=add(P,mul(f.t,Math.max(.25,m)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
+  else if(e.type==='source'&&e.slot){const L=Math.max(.1,m*1.5,num(e.len)||0),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(f.t,Lc)),b=add(c,mul(f.t,L));Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:f.t,sn:slotN(f.t,e),L})}
+  else if(e.type==='source'){const st=add(P,mul(f.t,Math.max(D,.15,m*.6))),cr=coneR(D),he=add(st,mul(f.t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:cr,tOut:f.t})}
   else if(e.type==='exh'){g.b=add(P,mul(f.t,.05));g.pts=[P,g.b];g.tOut=f.t}
   else if((e.type==='cyclone'||e.type==='filter')&&C.side[e.id]==='out'){
    // on the discharge (grain-elevator practice: cyclone at the end of the exhaust): the line enters the side inlet horizontally, clean air leaves through the top outlet
@@ -688,24 +696,24 @@ function turn2(t,d3,e,ang){const pj=d3?V(d3.x,d3.y,0):V();let sd=null,ad=null;
  if(len(pj)>.25){const v=norm(pj),cr=t.x*v.y-t.y*v.x,dt=dot(t,v),cwA=-Math.atan2(cr,dt)*R2D;ad=Math.abs(cwA);sd=ad<.5?(e.type==='tee'?(+e.sense||-1):(+e.sense||1)):Math.sign(cwA);if(ad<.5&&e.type==='tee')ad=ang}
  else{sd=e.type==='tee'?(+e.sense||-1):(+e.sense||1);ad=ang}
  const s=e.s2!=null&&e.s2!==''?(+e.s2>=0?1:-1):(sd>=0?1:-1),a=optN(e.a2)??ad;return{s,a}}
-function geometryFlat(C,g3){const G3=g3||geometry(C),G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
+function geometryFlat(C,g3){const G3=g3||geometry(C),m=shMin(SHN),G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
  const hin=H2[F.h2]||(F.dir==='+x'?H2['+x']:H2['-x']),hout=H2[F.ho2]||H2['+y'];G.fan={type:'fan',x:+F.x||0,y:+F.y||0,z:0,rot:90,size:1,sp:fanSpec(F)};G.g3=G3;G.fanOutDir=hout;
  const fsp=G.fan.sp,hA=fsp?fsp.hA:.75,ri=fsp?fsp.inR:.45;G.fanInDir=hin;G.fanInP=V(G.fan.x+hin.x*ri,G.fan.y+hA+hin.y*ri,0);G.fanOutP=V(G.fan.x+(fsp?fsp.ports[1][0]:0),G.fan.y+(fsp?fsp.h:1.45),0);
  const visit=(owner,port,P,t,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t});return}
   const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t,D};G.el[e.id]=g;
-  if(e.type==='duct'){const L=num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0),b=add(P,mul(t,L));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
-  else if(e.type==='bend'){const g3=G3.el[e.id],tr=turn2(t,g3&&g3.tOut,e,num(e.ang)||0),a=clamp(tr.a,0,180),s=tr.s,R=D*bendRD(e,D*1000),n=s>0?V(t.y,-t.x,0):V(-t.y,t.x,0),steps=Math.max(2,Math.ceil(a/6)),pts=[];
+  if(e.type==='duct'){const L=Math.max(m,num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0)),b=add(P,mul(t,L));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
+  else if(e.type==='bend'){const g3=G3.el[e.id],tr=turn2(t,g3&&g3.tOut,e,num(e.ang)||0),a=clamp(tr.a,0,180),s=tr.s,R=Math.max(D*bendRD(e,D*1000),m*.4),n=s>0?V(t.y,-t.x,0):V(-t.y,t.x,0),steps=Math.max(2,Math.ceil(a/6)),pts=[];
    for(let i=0;i<=steps;i++){const f=a*i/steps*D2R;pts.push(add(add(P,mul(t,R*Math.sin(f))),mul(n,R*(1-Math.cos(f)))))}const to=cw(t,s*a*D2R);Object.assign(g,{pts,b:pts[pts.length-1],tOut:to,R,s2:s,a2:a});visit(e.id,'in',g.b,to,depth+1)}
-  else if(e.type==='tee'&&e.yt){const mc=childAt(e.id,'main'),br=childAt(e.id,'branch'),D1=mc?Dm(mc.id):D,D2=br?Dm(br.id):D,y=yLens(e,D,D1,D2),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,y.beta),
+  else if(e.type==='tee'&&e.yt){const mc=childAt(e.id,'main'),br=childAt(e.id,'branch'),D1=mc?Dm(mc.id):D,D2=br?Dm(br.id):D,y=yMin(yLens(e,D,D1,D2),m),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,y.beta),
     bt=cw(t,tr.s*y.beta*D2R),mt=cw(t,-tr.s*y.beta*D2R),join=add(P,mul(t,y.Ls)),main=add(join,mul(mt,y.Lm)),bp=add(join,mul(bt,y.Lb));
    Object.assign(g,{yt:1,beta:y.beta,b:main,pts:[P,join,main],join,bs:join,bend:bp,tb:bt,Db:D2,Dp:D1,Ls:y.Ls,Lm:y.Lm,Lb:y.Lb,Lo:y.Lb,Li:y.Lb,xj:y.Ls,foot:0,xm:y.Ls,Lc:y.Lb,tOut:mt,s2:tr.s});
    visit(e.id,'main',main,mt,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
-  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,xj,foot,xm,Lc}=teeLens(e,D,Db),join=P,main=add(P,mul(t,Lm)),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,clamp(num(e.ang)||45,10,90)),bt=cw(t,tr.s*clamp(num(e.ang)||45,10,90)*D2R),bp=add(P,mul(bt,Lo));   // на схеме: линия ответвления от начала тройника, длина фланец–фланец
+  else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,xj,foot,xm,Lc}=teeLens(e,D,Db),join=P,main=add(P,mul(t,Math.max(Lm,m*.8))),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,clamp(num(e.ang)||45,10,90)),bt=cw(t,tr.s*clamp(num(e.ang)||45,10,90)*D2R),bp=add(P,mul(bt,Math.max(Lo,m*.8)));   // на схеме: линия ответвления от начала тройника, длина фланец–фланец
    Object.assign(g,{b:main,pts:[P,main],join,bs:P,bend:bp,tb:bt,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:t,s2:tr.s});visit(e.id,'main',main,t,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
-  else if(e.type==='damper'){const b=add(P,mul(t,.25));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
-  else if(e.type==='source'&&e.slot){const L=num(e.l2)>0?num(e.l2):Math.max(.1,num(e.len)||0),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(t,Lc)),b=add(c,mul(t,L)),g3=G3.el[e.id];let sn=V(-t.y,t.x,0);
+  else if(e.type==='damper'){const b=add(P,mul(t,Math.max(.25,m)));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
+  else if(e.type==='source'&&e.slot){const L=Math.max(m*1.5,num(e.l2)>0?num(e.l2):Math.max(.1,num(e.len)||0)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(t,Lc)),b=add(c,mul(t,L)),g3=G3.el[e.id];let sn=V(-t.y,t.x,0);
    if(g3&&g3.sn){const pj=V(g3.sn.x,g3.sn.y,0);if(len(pj)>.2&&dot(pj,sn)<0)sn=mul(sn,-1)}Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:t,sn,L})}
-  else if(e.type==='source'){const st=add(P,mul(t,Math.max(D,.15))),he=add(st,mul(t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:coneR(D),tOut:t})}
+  else if(e.type==='source'){const st=add(P,mul(t,Math.max(D,.15,m*.6))),he=add(st,mul(t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:coneR(D),tOut:t})}
   else if(e.type==='exh'){Object.assign(g,{b:add(P,mul(t,.05)),tOut:t});g.pts=[P,g.b]}
   else if((e.type==='cyclone'||e.type==='filter')&&C.side[e.id]==='out'){const g3=G3.el[e.id],side=e.m2||(g3&&g3.tIn&&g3.tIn.x<-.3?'r':'l'),wi=side==='r'?V(-1,0,0):V(1,0,0),up=V(0,1,0);g.m2=side;
    const ar=arcTurn(P,t,wi,D*1.5,up);Object.assign(g,{b:ar.end,pts:ar.pts,arcs:ar.angs,tOut:up,tIn:wi,out:true});visit(e.id,'in',ar.end,up,depth+1)}
@@ -957,9 +965,11 @@ function cross2(L,G,C){const segs=[],top=S.sheet.proj==='top',flat=!!G.flat,D=id
  return out}
 function crossN(X){return X.filter(x=>!x.dup).length}
 let LAST2=null,LASTX=null;
-function doc2(inter,X){const C=compile(),G=S.sheet.mode==='flat'?geometryFlat(C):geometry(C),sh=S.sheet,[W,H]=sheetWH(),T=tables2(C,G,inter?null:X);
- // масштаб и место схемы: без таблиц — по середине поля со сдвигом пользователя (перетаскивание вентилятора); с таблицами — там, где трубы и знаки не заходят на таблицы и штамп
- const P=plan2(C,G,T,inter),z=P.z,k=P.k,N=P.N,L=P.L,cx=P.c0.x,cy=P.c0.y,rx=P.rx,ry=P.ry;
+function doc2(inter,X){const C=compile(),flat=S.sheet.mode==='flat',sh=S.sheet,[W,H]=sheetWH();
+ // масштаб и место схемы: без таблиц — по середине поля со сдвигом пользователя (перетаскивание вентилятора); с таблицами — там, где трубы и знаки не заходят на таблицы и штамп.
+ // Короткие элементы рисуются не короче SH_MIN мм листа — их длина зависит от масштаба, а масштаб от размеров схемы: подбираются вместе (обычно хватает прошлого масштаба).
+ let G,T,P,n0=SHN;for(let it=0;it<4;it++){SHN=n0;G=flat?geometryFlat(C):geometry(C,shMin(n0));T=tables2(C,G,inter?null:X);P=plan2(C,G,T,inter);if(!(P.N>0)||Math.abs(P.N-n0)<=.05*P.N)break;n0=P.N}
+ const z=P.z,k=P.k,N=P.N,L=P.L,cx=P.c0.x,cy=P.c0.y,rx=P.rx,ry=P.ry;
  const sx=f2(P.sx),sy=f2(P.sy);L.shift=V(sx,sy);if(!inter)LASTX={N,forced:P.forced,mode:scaleMode()};
  if(inter)LAST2={C,G,L,k,N,T,z,c0:V(cx,cy),rx,ry,over:(L.bb[2]-L.bb[0])>(z.x1-z.x0)+.5||(L.bb[3]-L.bb[1])>(z.y1-z.y0)+.5};
  const sel=inter?U.sel:'';let s='';
@@ -1140,7 +1150,7 @@ function ov2(){if(!LAST2)return;const L=LAST2.L,z=U.z,sh=L.shift,r=(matchMedia('
 function spread2(k,dry,LG){const GAP=1.6,PW=.7;                         // мм of free paper between objects; half-width of a pipe line
  const up=id=>{const p=[];let x=id;for(let i=0;x&&x!=='fan'&&i<500;i++){p.push(x);const e=byId(x);if(!e)break;x=e.parent.id}p.push('fan');return p};   // id → … → fan
  const isDuct=id=>{const e=byId(id);return e&&e.type==='duct'};
- const cur=e=>num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0);
+ const m0=shMin(SHN),cur=e=>Math.max(m0,num(e.l2)>0?num(e.l2):Math.max(0,num(e.len)||0));   // короткая труба на листе не короче SH_MIN мм
  // smallest move s ≥ 0 along u that frees a box from a fixed box (both with the gap)
  const sepRR=(a,b,u)=>{let s=Infinity;if(u.x>1e-6)s=Math.min(s,(a.x1+GAP-b.x0)/u.x);if(u.x<-1e-6)s=Math.min(s,(b.x1-(a.x0-GAP))/-u.x);
   if(u.y>1e-6)s=Math.min(s,(a.y1+GAP-b.y0)/u.y);if(u.y<-1e-6)s=Math.min(s,(b.y1-(a.y0-GAP))/-u.y);return s};
@@ -1155,11 +1165,11 @@ function spread2(k,dry,LG){const GAP=1.6,PW=.7;                         // мм 
   for(const s of L.sym)O.push({k:'r',id:s.id,r:symRect(s)});
   for(const id in L.el){const r=L.el[id],e=byId(id);if(!e||!r.pts||r.pts.length<2||e.type==='source')continue;const lines=[r.pts];if(r.br)lines.push(r.br);
    for(const P of lines)for(let i=1;i<P.length;i++)if(len(sub(P[i],P[i-1]))>.05)O.push({k:'s',id,a:P[i-1],b:P[i]})}
-  const paths={},sets={};const pathOf=id=>paths[id]||(paths[id]=up(id)),setOf=id=>sets[id]||(sets[id]=new Set(pathOf(id)));const fix=new Map();let found=0;left=0;
+  const paths={},sets={};const pathOf=id=>paths[id]||(paths[id]=up(id)),setOf=id=>sets[id]||(sets[id]=new Set(pathOf(id))),near=(x,y)=>setOf(x).has(y)&&(y!=='fan'||((byId(x)||{}).parent||{}).id==='fan');const fix=new Map();let found=0;left=0;
   // sweep along x over the boxes: only neighbours on the paper are compared
   const ex=GAP/2+PW;for(const o of O)o.bb=o.k==='r'?grow(o.r,ex):{x0:Math.min(o.a.x,o.b.x)-ex,y0:Math.min(o.a.y,o.b.y)-ex,x1:Math.max(o.a.x,o.b.x)+ex,y1:Math.max(o.a.y,o.b.y)+ex};O.sort((p,q)=>p.bb.x0-q.bb.x0);
   for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length&&O[j].bb.x0<O[i].bb.x1;j++){const A=O[i],B=O[j];if(A.id===B.id||(A.k==='s'&&B.k==='s')||A.bb.y0>=B.bb.y1||B.bb.y0>=A.bb.y1)continue;
-   if(setOf(A.id).has(B.id)||setOf(B.id).has(A.id))continue;   // one feeds the other: they touch by design
+   if(near(A.id,B.id)||near(B.id,A.id))continue;   // one feeds the other: they touch by design (вентилятор — только с первым элементом от него)
    if(!hit(A,B))continue;found++;const pa=pathOf(A.id),pb=pathOf(B.id);
    // where the two branches part, and the pipes after it on each side (the object itself does not count: its own start does not move)
    const sa=setOf(A.id),lca=pb.find(x=>sa.has(x)),after=p=>{const q=p.slice(0,p.indexOf(lca)).reverse();return q.slice(0,-1).filter(isDuct)};
@@ -1550,7 +1560,9 @@ function cycDef2b(s,k){const K=x=>f2(x*k);
  return{ports:[[xin*k,-Hin*k],[0,-H*k],[0,0]],bb:[xin*k-.4,-H*k-.4,R*k+.4,.4],r:R*k+1,
   draw:()=>`<path d="M${K(-dd/2)} 0V${K(-y0)}L${K(-R)} ${K(-Hk)}V${K(-Ht)}H${K(-dx/2)}V${K(-H)}H${K(dx/2)}V${K(-Ht)}H${K(R)}V${K(-Hk)}L${K(dd/2)} ${K(-y0)}V0Z" stroke="#000" stroke-width="${MD}" fill="#fff" stroke-linejoin="round"/><path d="M${K(-R)} ${K(-Hk)}H${K(R)}" stroke="#000" stroke-width="${TN}"/><path d="M${K(-R)} ${K(-Hin+hb/2)}H${K(xin)}V${K(-Hin-hb/2)}H${K(-R)}" stroke="#000" stroke-width="${MD}" fill="#fff"/><path d="M${K(-dx/2)} ${K(-Ht)}V${K(-yb)}M${K(dx/2)} ${K(-Ht)}V${K(-yb)}" stroke="#000" stroke-width="${TN}" ${DASH}/><path d="M0 ${f2(-H*k-2)}V2" stroke="#000" stroke-width=".18" ${AXIS}/>`}}
 // symbol of a placed item: to scale when the sheet says so and the passport sizes are known, the conventional sign otherwise
-function symDef2(type,e,k){if(eqScale2()){if(type==='fan'){const s=fanSpec(S.fan);if(s)return fanDef2(s,k)}else if(type==='cyclone'&&e){const s=cycSpec(e);if(s)return cycDef2(s,k)}}return SYM2[type]}
+// при мелком масштабе (длинная сеть) оборудование в масштабе превращается в точку под трубами: рисуется не мельче EQ_MIN мм по высоте
+const EQ_MIN={fan:8,cyclone:12};
+function symDef2(type,e,k){if(eqScale2()){if(type==='fan'){const s=fanSpec(S.fan);if(s)return fanDef2(s,Math.max(k,EQ_MIN.fan/Math.max(.1,s.H+s.hA)))}else if(type==='cyclone'&&e){const s=cycSpec(e);if(s)return cycDef2(s,Math.max(k,EQ_MIN.cyclone/Math.max(.1,s.H)))}}return SYM2[type]}
 const sdef=s=>s.def||SYM2[s.type];
 
 // ================= aerodynamic calculation of the network — taken from the 3D model only =================
@@ -2660,7 +2672,7 @@ $('#updX').onclick=()=>{if(OTA.man)otaCfgSet({skip:OTA.man.build});hideBar()};
  OTA.st=otaState(null);paintSet();
  const c=otaCfg();if(otaCan()&&c.auto&&navigator.onLine!==false&&Date.now()-c.last>30*60e3)setTimeout(()=>otaCheck(true),3500)})();
 // read-only handle for automated checks (state, UI state, history); nothing in the app uses it
-window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2,L3:()=>LAST3,R3:()=>R3,C3:()=>C3,LX:()=>LASTX};
+window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2,L3:()=>LAST3,R3:()=>R3,C3:()=>C3,LX:()=>LASTX,SHN:()=>SHN};
 
 }
 </script>
