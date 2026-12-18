@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.27",
- "build": 35,
+ "version": "1.7.28",
+ "build": 36,
  "date": "2026-12-18",
- "file": "app/aspiracad-35.html",
- "size": 464828,
- "sha256": "9a1ebc78e379f794952147be14558fe1bcbaede125c4f2b64059766c6be341fc",
+ "file": "app/aspiracad-36.html",
+ "size": 469176,
+ "sha256": "80d8d5e7df57ec8988125c42e8ae11b6e6941eb1eee1d81a77867b02b008a9e1",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Поворот корпуса вентилятора виден и на 2D-схеме"
+  "Поворот корпуса вентилятора: основание (рама, опора, двигатель) остаётся на полу, поворачивается только улитка с входом и выхлопом; проём в раме под выхлопом вниз; на 2D-листе опора и пол не поворачиваются"
  ]
 }

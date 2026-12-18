@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.27',APP_BUILD=35;
+<script>var APP_VER='1.7.28',APP_BUILD=36;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -994,7 +994,8 @@ function doc2(inter,X){const C=compile(),flat=S.sheet.mode==='flat',sh=S.sheet,[
   const pcs=[];let a=0;for(const[g0,g1]of m){if(g0>a+.05)pcs.push([a,g0]);a=Math.max(a,g1)}if(a<tot-.05)pcs.push([a,tot]);
   return pcs.map(([s0,s1])=>{const q=[at(s0)];for(let i=1;i<P.length-1;i++)if(cum[i]>s0&&cum[i]<s1)q.push(P[i]);q.push(at(s1));return pl(q)}).join('')};
  const fs=L.sym.find(x=>x.type==='fan'),fT=`translate(${f2(fs.x)} ${f2(fs.y)}) rotate(${fs.rot||0}) scale(${fs.mir?-1:1} 1)`,fb=hitBB(sdef(fs).bb);
- let net=`<g${sel==='fan'?' class="sel"':''}><g transform="${fT}">${sdef(fs).draw()}</g></g>`,hits='';
+ const fd0=sdef(fs),fB=fd0.base?`<g transform="translate(${f2(fs.x)} ${f2(fs.y)})">${fd0.base(fs.rot||0,!!fs.mir)}</g>`:'';
+ let net=`<g${sel==='fan'?' class="sel"':''}>${fB}<g transform="${fT}">${fd0.draw()}</g></g>`,hits='';
  for(const id in L.el){const r=L.el[id],e=byId(id);if(!e)continue;const cls=id===sel?' class="sel"':'';let g='';
   if(r.pts.length>1&&e.type!=='damper')g+=`<path d="${plG(r.pts,id+'|p')}" stroke="#000" stroke-width="${TH}" fill="none" stroke-linejoin="round"/>`;
   if(e.type==='tee')g+=`<path d="${plG(r.br,id+'|b')}" stroke="#000" stroke-width="${TH}" fill="none"/>`;
@@ -1236,6 +1237,15 @@ const SYM3={
 const r3=x=>Math.round(x*1000)/1000;
 // e.roll — поворот корпуса вокруг оси входа (вентилятор «перевёрнут»: выхлоп вниз или вбок); вход остаётся на месте, сеть всасывания не сдвигается
 function eqXf3(e,lx,ly,lz){if(e.roll){const yc=e.rollY||0,r=e.roll*D2R,cr=Math.cos(r),sr=Math.sin(r),dy=ly-yc,nx=lx*cr-dy*sr;ly=lx*sr+dy*cr+yc;lx=nx}const k=e.size||1,a=(e.rot||0)*D2R,c=Math.cos(a),s=Math.sin(a);return V(e.x+(lx*c+lz*s)*k,e.y+ly*k,(e.z||0)+(-lx*s+lz*c)*k)}
+// основание вентилятора (рама, опора, двигатель, привод) при повороте корпуса остаётся на полу: те же координаты без поворота
+const eqXf30=(e,x,y,z)=>eqXf3(e.roll?{...e,roll:0}:e,x,y,z);
+// выхлоп после поворота корпуса, прямоугольник в плане (x, z) — если он уходит ниже улитки (вниз, через пол), в опоре и раме под ним проём
+function rollHole(e,x0,x1,y0,y1,z0,z1,ylo){const r=(e.roll||0)*D2R;if(!r)return null;const c=Math.cos(r),s=Math.sin(r),xs=[],ys=[];for(const x of[x0,x1])for(const y of[y0,y1]){xs.push(x*c-y*s);ys.push(x*s+y*c)}
+ return Math.min(...ys)<ylo-.01?[Math.min(...xs)-.03,Math.max(...xs)+.03,z0-.03,z1+.03]:null}
+// брусок основания (локальные координаты без поворота корпуса) с проёмом h = [x0, x1, z0, z1]
+function boxCut(mb,e,x0,y0,z0,x1,y1,z1,h,k=1){const a=(e.rot||0)*D2R,B=(a0,b0,c0,a1,b1,c1)=>{if(a1-a0>.005&&c1-c0>.005)box(mb,eqXf30(e,(a0+a1)/2,(y0+y1)/2,(c0+c1)/2),(a1-a0)/2*k,Math.abs(y1-y0)/2*k,(c1-c0)/2*k,a)};
+ if(!h||h[1]<=x0||h[0]>=x1||h[3]<=z0||h[2]>=z1){B(x0,y0,z0,x1,y1,z1);return}
+ B(x0,y0,z0,Math.max(x0,h[0]),y1,z1);B(Math.min(x1,h[1]),y0,z0,x1,y1,z1);const a0=Math.max(x0,h[0]),a1=Math.min(x1,h[1]);B(a0,y0,z0,a1,y1,Math.max(z0,h[2]));B(a0,y0,Math.min(z1,h[3]),a1,y1,z1)}
 function eqPort3(e,i){const p=(e.sp||SYM3[e.type]||SYM3.fan).ports[i]||[0,0,0];return eqXf3(e,p[0],p[1],p[2])}
 function MB(){this.a=[]}
 MB.prototype.v=function(p,n){this.a.push(p.x,p.y,p.z,n.x,n.y,n.z)};
@@ -1268,8 +1278,9 @@ function volute3(mb,e,P){const k=e.size||1,c=P(0,.75,0),h=.17,Nv=(x,y,z)=>norm(s
  const[tx,ty]=VOL3[0],[ex,ey]=VOL3[VOL3.length-1];for(const z of[-h,h])mb.tri(Q(0,0,z),Q(ex,ey,z),Q(tx,ty,z),nz,nz,nz)}
 function buildEq3(mb,e,mb2){if(e.sp){if(e.sp.kind==='fan')return buildFanSp(mb,e,mb2,e.sp);return buildCycSp(mb,e,e.sp)}const k=e.size||1,a=(e.rot||0)*D2R,P=(x,y,z)=>eqXf3(e,x,y,z),X=V(Math.cos(a),0,-Math.sin(a));
  const C=(p,q,r,r1,seg,caps,ph,m)=>cyl(m||mb,P(...p),P(...q),r*k,(r1??r)*k,seg||20,caps,X,ph||0),Bx=(c,h,m)=>box(m||mb,P(...c),h[0]*k,h[1]*k,h[2]*k,a);
- if(e.type==='fan'){const M=mb2||mb;Bx([0,.05,.18],[.6,.05,.62],M);Bx([0,.16,0],[.3,.12,.15],M);volute3(mb,e,P);Bx([.41,1.1,0],[.11,.35,.17]);Bx([.41,1.43,0],[.13,.02,.19]);
-  C([0,.75,-.17],[0,.75,-.24],.2,null,22,false);C([0,.75,-.215],[0,.75,-.24],.25,null,22,true);C([0,.75,.17],[0,.75,.32],.05,null,10,true,0,M);Bx([0,.38,.55],[.2,.33,.22],M);C([0,.75,.3],[0,.75,.8],.21,null,20,true,0,M)}
+ if(e.type==='fan'){const M=mb2||mb,P0=(x,y,z)=>eqXf30(e,x,y,z),C0=(p,q,r,r1,seg,caps,m)=>cyl(m||mb,P0(...p),P0(...q),r*k,(r1??r)*k,seg||20,caps,X,0),hl=rollHole(e,.3,.52,0,.7,-.17,.17,-.47);
+  boxCut(M,e,-.6,0,-.44,.6,.1,.8,hl,k);boxCut(M,e,-.3,.04,-.15,.3,.28,.15,hl,k);volute3(mb,e,P);Bx([.41,1.1,0],[.11,.35,.17]);Bx([.41,1.43,0],[.13,.02,.19]);
+  C([0,.75,-.17],[0,.75,-.24],.2,null,22,false);C([0,.75,-.215],[0,.75,-.24],.25,null,22,true);C0([0,.75,.17],[0,.75,.32],.05,null,10,true,M);box(M,P0(0,.38,.55),.2*k,.33*k,.22*k,a);C0([0,.75,.3],[0,.75,.8],.21,null,20,true,M)}
  else if(e.type==='cyclone'){for(const[x,z]of[[.33,.33],[-.33,.33],[.33,-.33],[-.33,-.33]])C([x,0,z],[x,1.7,z],.03,null,8,false);C([0,1.6,0],[0,2.5,0],.45,null,28,true);C([0,.5,0],[0,1.6,0],.08,.45,28,false);C([0,.15,0],[0,.5,0],.08,null,14,false);C([0,2.5,0],[0,2.85,0],.2,null,20,false);Bx([-.55,2.25,.3],[.25,.15,.12])}
  else if(e.type==='filter'){for(const[x,z]of[[.55,.55],[-.55,.55],[.55,-.55],[-.55,-.55]])C([x,0,z],[x,1.25,z],.04,null,8,false);C([0,.4,0],[0,1.2,0],.14,.85,4,false,Math.PI/4);C([0,.25,0],[0,.4,0],.1,null,14,false);Bx([0,2.1,0],[.6,.9,.6]);Bx([0,3.2,0],[.62,.2,.62]);C([.3,3.4,0],[.3,3.75,0],.2,null,20,false);C([-.6,1.6,0],[-.95,1.6,0],.2,null,20,false)}
  else if(e.type==='source'){Bx([0,.5,0],[.6,.5,.4]);C([0,1,0],[0,1.3,0],.6,.17,4,false,Math.PI/4);C([0,1.3,0],[0,1.45,0],.1,null,14,false)}}
@@ -1479,9 +1490,10 @@ function fanSpec(F){const d=fanDims(F);if(!d)return null;const v=d.v,M=x=>(+x||0
  xl=Math.max(rf(Math.PI),ex5?B5-b:0)+.03;
  return{kind:'fan',d,hA,H,b,oX,oZ,lc,inR,fR,st,zIn,zEnd,r0,r1,f0,rf,rb,rL:rf(Math.PI),rm,ex5,mx,
   ports:[[0,hA,zIn],[b-oX/2,hA+H,0]],bb:[-xl,0,zIn-.03,Math.max(b,oX)+.03,hA+H+.01,zEnd+.01],h:hA+H,col:SYM3.fan.col}}
-function buildFanSp(mb,e,mb2,s){const P=(x,y,z)=>eqXf3(e,x,y,z),a=(e.rot||0)*D2R,X=V(Math.cos(a),0,-Math.sin(a)),M2=mb2||mb,
- C=(p,q,r,r1,seg,caps,m)=>cyl(m||mb,P(...p),P(...q),r,r1??r,seg||22,caps,X,0),
- Bx=(x0,y0,z0,x1,y1,z1,m)=>box(m||mb,P((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.abs(x1-x0)/2,Math.abs(y1-y0)/2,Math.abs(z1-z0)/2,a);
+function buildFanSp(mb,e,mb2,s){const P=(x,y,z)=>eqXf3(e,x,y,z),P0=(x,y,z)=>eqXf30(e,x,y,z),a=(e.rot||0)*D2R,X=V(Math.cos(a),0,-Math.sin(a)),M2=mb2||mb,
+ C=(p,q,r,r1,seg,caps,m)=>cyl(m||mb,P(...p),P(...q),r,r1??r,seg||22,caps,X,0),C0=(p,q,r,r1,seg,caps,m)=>cyl(m||mb,P0(...p),P0(...q),r,r1??r,seg||22,caps,X,0),
+ Bx=(x0,y0,z0,x1,y1,z1,m)=>box(m||mb,P((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.abs(x1-x0)/2,Math.abs(y1-y0)/2,Math.abs(z1-z0)/2,a),
+ B0=(x0,y0,z0,x1,y1,z1,m,hl)=>boxCut(m||mb,e,Math.min(x0,x1),Math.min(y0,y1),Math.min(z0,z1),Math.max(x0,x1),Math.max(y0,y1),Math.max(z0,z1),hl);
  const{hA,H,b,oX,lc,inR,fR,zIn,zEnd,f0,rf,rb,rm,ex5,mx}=s,h=lc/2,n=44,pts=[];
  for(let i=0;i<=n;i++){const f=f0+(2*Math.PI-f0)*i/n,r=rf(f);pts.push([r*Math.cos(f),r*Math.sin(f),f])}
  const Q=(x,y,z)=>P(x,hA+y,z),Nv=(x,y,z)=>norm(sub(P(x,y,z),P(0,0,0))),nz=Nv(0,0,1);
@@ -1490,13 +1502,18 @@ function buildFanSp(mb,e,mb2,s){const P=(x,y,z)=>eqXf3(e,x,y,z),a=(e.rot||0)*D2R
  {const[tx,ty]=pts[0],[ex,ey]=pts[pts.length-1];for(const z of[-h,h])mb.tri(Q(0,0,z),Q(ex,ey,z),Q(tx,ty,z),nz,nz,nz)}
  Bx(b-oX,hA,-h,b,hA+H-.025,h);Bx(b-oX-.025,hA+H-.025,-h-.025,b+.025,hA+H,h+.025);           // outlet channel and flange
  C([0,hA,-h],[0,hA,zIn+.02],inR,null,22,false);C([0,hA,zIn],[0,hA,zIn+.02],fR,null,22,true);    // inlet and its flange
- if(hA-rb>.03)Bx(-s.rL*.55,0,-h*.9,b*.55,hA-rb+.02,h*.9,M2);                                // support under the casing
- if(!ex5){const z0=h+.03,z1=Math.max(zEnd,z0+2.2*rm);C([0,hA,h],[0,hA,z0],.02,null,10,false,M2);C([0,hA,z0],[0,hA,z1],rm,null,22,true,M2);
-  if(hA-rm*.6>.03)Bx(-rm*.75,0,z0+.02,rm*.75,hA-rm*.6,z1-.02,M2);Bx(-s.rL*.6,0,zIn+s.st,b*.6,.03,z1,M2)}
- else{const rs=.05+.05*(s.r1),zp=zEnd-.15,my=rm+.08,z0=h+.08;C([0,hA,h],[0,hA,zp],rs,null,14,true);C([0,hA,zp],[0,hA,zp+.07],rs*2.4,null,20,true);
-  C([mx,my,z0],[mx,my,zp-.05],rm,null,22,true,M2);C([mx,my,zp-.05],[mx,my,zp+.07],rm*.45,null,16,true,M2);
-  Bx(Math.min(mx,0)-.02,Math.min(my,hA)-rm*.5,zp-.02,Math.max(mx,0)+.02,Math.max(my,hA)+rm*.5,zp+.1,M2);
-  Bx(mx-rm,0,z0,mx+rm,.08,zp-.05,M2);if(hA-rs>.03)Bx(-rs,0,h+.05,rs,hA-rs,zp-.05,M2);Bx(mx-rm,0,zIn+s.st,b*.6,.03,zEnd,M2)}}
+ // опора под улиткой и рама — основание: при повороте корпуса не поворачиваются; опора — до низа повёрнутой улитки, под выхлопом вниз — проём
+ const rr=(e.roll||0)*D2R,cr=Math.cos(rr),sr=Math.sin(rr);let ylo=0,xl=0,xr=0;for(const[x,y]of pts){const yy=x*sr+y*cr,xx=x*cr-y*sr;ylo=Math.min(ylo,yy);if(yy<ylo+.25*s.r1){xl=Math.min(xl,xx);xr=Math.max(xr,xx)}}
+ if(!e.roll){xl=-s.rL;xr=b}const hl=rollHole(e,b-oX-.025,b+.025,0,H,-h-.025,h+.025,ylo);
+ if(hA+ylo>.03)B0(xl*.55,0,-h*.9,xr*.55,hA+ylo+.02,h*.9,M2,hl);                                // support under the casing
+ if(!ex5){const z0=h+.03,z1=Math.max(zEnd,z0+2.2*rm);C0([0,hA,h],[0,hA,z0],.02,null,10,false,M2);C0([0,hA,z0],[0,hA,z1],rm,null,22,true,M2);
+  if(hA-rm*.6>.03)B0(-rm*.75,0,z0+.02,rm*.75,hA-rm*.6,z1-.02,M2);B0(-s.rL*.6,0,zIn+s.st,b*.6,.03,z1,M2,hl)}
+ else{const rs=.05+.05*(s.r1),zp=zEnd-.15,my=rm+.08,z0=h+.08;C0([0,hA,h],[0,hA,zp],rs,null,14,true);C0([0,hA,zp],[0,hA,zp+.07],rs*2.4,null,20,true);
+  C0([mx,my,z0],[mx,my,zp-.05],rm,null,22,true,M2);C0([mx,my,zp-.05],[mx,my,zp+.07],rm*.45,null,16,true,M2);
+  B0(Math.min(mx,0)-.02,Math.min(my,hA)-rm*.5,zp-.02,Math.max(mx,0)+.02,Math.max(my,hA)+rm*.5,zp+.1,M2);
+  B0(mx-rm,0,z0,mx+rm,.08,zp-.05,M2);if(hA-rs>.03)B0(-rs,0,h+.05,rs,hA-rs,zp-.05,M2);B0(mx-rm,0,zIn+s.st,b*.6,.03,zEnd,M2,hl)}}
+// корпус после поворота ниже основания (опускается под отметку низа) — на сколько, м; 0 — помещается
+function fanBelow(F){const s=fanSpec(F),r=(+F.roll||0)*D2R;if(!s||!r)return 0;const cr=Math.cos(r),sr=Math.sin(r),n=44;let ylo=0;for(let i=0;i<=n;i++){const f=s.f0+(2*Math.PI-s.f0)*i/n,q=s.rf(f);ylo=Math.min(ylo,q*Math.cos(f)*sr+q*Math.sin(f)*cr)}return Math.max(0,-(s.hA+ylo))}
 
 // ---- cyclones ----
 // ЦОЛ (каталоги «УралМетХолдинг», «Эпсилон», «В-Клапан»): D, H — overall height, Hk — cone, Hin — axis of the inlet above the bottom,
@@ -1555,10 +1572,16 @@ const eqSpecOf=e=>e.type==='cyclone'?cycSpec(e):null;
 const eqScale2=()=>S.sheet.eqm!=='sym';
 function fanDef2(s,k){const K=x=>f2(x*k),n=48,pts=[];for(let i=0;i<=n;i++){const f=s.f0+(2*Math.PI-s.f0)*i/n,r=s.rf(f);pts.push([r*Math.cos(f),-r*Math.sin(f)])}
  const xi=s.b-s.oX,top=-s.H;let d=`M${K(xi)} ${K(top)}V${K(pts[0][1])}`;for(const[x,y]of pts.slice(1))d+=`L${K(x)} ${K(y)}`;d+=`V${K(top)}Z`;
- const rL=s.rL,sup=s.hA-s.rb>.03?`<path d="M${K(-rL*.45)} ${K(s.rb-.01)}L${K(-rL*.65)} ${K(s.hA)}H${K(s.b*.65)}L${K(s.b*.45)} ${K(s.rb-.01)}" stroke="#000" stroke-width="${TN}" fill="#fff" stroke-linejoin="round"/>`:'',
+ const rL=s.rL,
+  // основание (опора и линия пола) не поворачивается с корпусом: рисуется отдельно, опора — до низа повёрнутой улитки
+  base=(rot,mir)=>{const ra=(rot||0)*D2R,c=Math.cos(ra),sn=Math.sin(ra);let yb=-1e9;const W=[];for(const[x,y]of pts){const xm=mir?-x:x,yw=xm*sn+y*c,xw=xm*c-y*sn;W.push([xw,yw]);yb=Math.max(yb,yw)}
+   let xl=1e9,xr=-1e9;for(const[xw,yw]of W)if(yw>yb-.25*s.r1){xl=Math.min(xl,xw);xr=Math.max(xr,xw)}if(!rot){xl=mir?-s.b:-rL;xr=mir?rL:s.b}
+   const sup=s.hA-yb>.03?`<path d="M${K(xl*.45)} ${K(yb-.01)}L${K(xl*.65)} ${K(s.hA)}H${K(xr*.65)}L${K(xr*.45)} ${K(yb-.01)}" stroke="#000" stroke-width="${TN}" fill="#fff" stroke-linejoin="round"/>`:'';
+   const f0=rot?Math.min(xl,-.9*Math.max(rL,s.b)):xl,f1=rot?Math.max(xr,.9*Math.max(rL,s.b)):xr;
+   return`${sup}<path d="M${K(f0*.8)} ${K(s.hA)}H${K(f1*.8)}" stroke="#000" stroke-width="${MD}"/>`},
   fl=`<path d="M${K(xi-.025)} ${K(top)}H${K(s.b+.025)}" stroke="#000" stroke-width="${MD}"/>`,rr=s.r0*k*.6,ar=rr>1.2?`<path d="M${f2(-rr*.17)} ${f2(rr)}A${f2(rr)} ${f2(rr)} 0 0 0 ${f2(rr*.94)} ${f2(rr*.34)}" stroke="#000" stroke-width="${TN}" fill="none"/>`:'';
  return{ports:[[-s.inR*k,0],[(s.b-s.oX/2)*k,top*k]],ring:s.inR*k,bb:[-(rL+.03)*k,top*k-.4,(s.b+.03)*k,s.hA*k+.3],r:Math.max(rL+s.b,s.H)*k/2,
-  draw:()=>`${sup}<path d="M${K(-rL*.8)} ${K(s.hA)}H${K(s.b*.8)}" stroke="#000" stroke-width="${MD}"/><path d="${d}" stroke="#000" stroke-width="${MD}" fill="#fff" stroke-linejoin="round"/>${fl}<circle r="${f2(s.inR*k)}" stroke="#000" stroke-width="${TN}" fill="#fff"/><circle r="${f2(Math.min(.8,s.inR*k*.3))}" fill="#000"/>${ar}`}}
+  base,draw:()=>`<path d="${d}" stroke="#000" stroke-width="${MD}" fill="#fff" stroke-linejoin="round"/>${fl}<circle r="${f2(s.inR*k)}" stroke="#000" stroke-width="${TN}" fill="#fff"/><circle r="${f2(Math.min(.8,s.inR*k*.3))}" fill="#000"/>${ar}`}}
 // origin in the middle of the height (leaders start from the body); drawn bottom-up from the dust outlet
 function cycDef2(s,k){const d=cycDef2b(s,k),oy=s.h*k/2,dr=d.draw;return{ports:d.ports.map(([x,y])=>[x,y+oy]),bb:[d.bb[0],d.bb[1]+oy,d.bb[2],d.bb[3]+oy],r:d.r,draw:()=>`<g transform="translate(0 ${f2(oy)})">${dr()}</g>`}}
 function cycDef2b(s,k){const K=x=>f2(x*k);
@@ -2122,7 +2145,7 @@ function inspector(){const C=compile(),G=geometry(C),id=U.sel;
  if(id==='fan'){const F=S.fan,g=G.fan,sc=C.sm.get('out');
   return`<div class="ih"><span class="badge">${esc(F.pos||'ПУ1')}</span><div><h3>Вентилятор</h3><p>Корень сети · общий выход</p></div></div>`
   +FL('Позиция',TF('fan.pos',F.pos))+FL('Марка',TF('fan.model',F.model,'ВЦП 7-40 №5','list="dl-fan"'))+FL('Из базы',fanSelect('fan.cat',F.cat||''))+`<div class="row"><button class="btn" data-a="gocalc">Подобрать по расчёту сети</button></div>`+FL('Расход Q',NF('fan.q',F.q,'м³/ч',C.total?fmt0(C.total)+' авто':''))+FL('Давление P',NF('fan.p',F.p,'Па'))+FL('Мощность N',NF('fan.n',F.n,'кВт'))+FL('Частота n',NF('fan.rpm',F.rpm,'об/мин'))
-  +SECh('Положение агрегата',FL('Всасывание',SLF('fan.dir',F.dir,[['-x','← влево'],['+x','→ вправо'],['-z','↗ вглубь'],['+z','↙ к себе']]))+FL('Корпус: выхлоп',SLF('fan.roll',String(+F.roll||0),[['0','↑ вверх (обычно)'],['180','↓ вниз — через пол'],['90','вбок, в одну сторону'],['270','вбок, в другую сторону']]))+FL('X',NF('fan.x',F.x,'м'))+FL('Отметка низа',NF('fan.y',F.y,'м'))+FL('Z',NF('fan.z',F.z,'м'))+KVh('Вход',pt3(eqPort3(g,0)))+KVh('Выход',pt3(eqPort3(g,1))))+fanDimSec(F)
+  +SECh('Положение агрегата',FL('Всасывание',SLF('fan.dir',F.dir,[['-x','← влево'],['+x','→ вправо'],['-z','↗ вглубь'],['+z','↙ к себе']]))+FL('Корпус: выхлоп',SLF('fan.roll',String(+F.roll||0),[['0','↑ вверх (обычно)'],['180','↓ вниз — через пол'],['90','вбок, в одну сторону'],['270','вбок, в другую сторону']]))+(fanBelow(F)>.005?`<div class="warn">Повёрнутый корпус ниже основания на ${fmt0(fanBelow(F)*1000)} мм. Поставьте вентилятор на раму выше: поднимите «Отметку низа» на эту величину и задайте её. Вход и сеть сдвинутся вместе с вентилятором.</div>`:F.roll?`<p class="note">Поворачивается только корпус — улитка с входом и выхлопом. Рама, опора и двигатель остаются на месте.</p>`:'')+FL('X',NF('fan.x',F.x,'м'))+FL('Отметка низа',NF('fan.y',F.y,'м'))+FL('Z',NF('fan.z',F.z,'м'))+KVh('Вход',pt3(eqPort3(g,0)))+KVh('Выход',pt3(eqPort3(g,1))))+fanDimSec(F)
   +(S.sheet.mode==='flat'?SECh('Только на 2D-схеме',FL('Всасывание',SLF('fan.h2',F.h2||'',[['','как в 3D'],['-x','← влево'],['+x','→ вправо'],['+y','↑ вверх'],['-y','↓ вниз']]))+FL('Выброс',SLF('fan.ho2',F.ho2||'+y',[['+y','↑ вверх'],['-x','← влево'],['+x','→ вправо'],['-y','↓ вниз']]))):'')+SECh('Продолжить построение',`<div class="row"><button class="btn${U.tgt.id==='fan'&&U.tgt.port==='in'?' pri':''}" data-a="port" data-v="in">Всасывание</button><button class="btn${U.tgt.id==='fan'&&U.tgt.port==='out'?' pri':''}" data-a="port" data-v="out">Выброс</button></div>`)
   +SECh('На листе 2D',`<p class="note">Перетащите вентилятор на 2D-схеме — вся сеть сдвинется по листу.</p><div class="row"><button class="btn" data-a="center2"${S.sheet.off&&(S.sheet.off.x||S.sheet.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
   +(sc?secBlock(sc):'')}
