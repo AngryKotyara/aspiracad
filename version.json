@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.26",
- "build": 34,
+ "version": "1.7.27",
+ "build": 35,
  "date": "2026-12-18",
- "file": "app/aspiracad-34.html",
- "size": 464666,
- "sha256": "e41e15364aebff52984ecdfeacdb2fb39a023cacb1b7916bb89bed5ae8f6c230",
+ "file": "app/aspiracad-35.html",
+ "size": 464828,
+ "sha256": "9a1ebc78e379f794952147be14558fe1bcbaede125c4f2b64059766c6be341fc",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Свой диаметр у каждого куска на 3D с переходом на стыке; тройник 90°, диаметры прохода и ответвления; поворот корпуса вентилятора; «Что аспирирует» у отсоса"
+  "Поворот корпуса вентилятора виден и на 2D-схеме"
  ]
 }
