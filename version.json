@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.33",
- "build": 41,
+ "version": "1.7.34",
+ "build": 42,
  "date": "2026-12-20",
- "file": "app/aspiracad-41.html",
- "size": 504048,
- "sha256": "e3b5bbce8d26cd47cfd14424fb3704cae98cb3589f4c6d27f9b0ee8f71949edc",
+ "file": "app/aspiracad-42.html",
+ "size": 505155,
+ "sha256": "ad0fbc2a3e87cf0bb8eb8f44d501548cd0f3a17c4dee786cfe30a0aeb9c3e071",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "«Разворот» переворачивает тройник целиком: дальше идёт общая труба, назад смотрит патрубок под углом, к нему присоединяется вторая ветвь"
+  "Перевёрнутый тройник разворачивается целиком на 180°: врезка у дальнего конца, прямой проход и ответвление смотрят к вентилятору"
  ]
 }

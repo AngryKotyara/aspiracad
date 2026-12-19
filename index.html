@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.33',APP_BUILD=41;
+<script>var APP_VER='1.7.34',APP_BUILD=42;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -539,8 +539,8 @@ function attachJoin(jid,B){const j=byId(jid);if(!j||!j.jn)throw Error('Выбе�
  if(j.parent.id===B.id)throw Error('Это та же ветвь. Выберите конец другой ветви.');j.link={id:B.id,port:B.port}}
 // перевернуть обычный тройник целиком ↔ вернуть: проход становится «своей» ветвью, ответвление — патрубком назад
 function flipTee(id){const e=byId(id);if(!e)return;if(e.type==='tee'&&!e.yt){if(childAt(id,'branch'))throw Error('У перевёрнутого тройника второй конец смотрит назад, к вентилятору, и присоединяется к другой ветви. Сначала удалите то, что построено от ответвления.');
-  const m=childAt(id,'main');if(m)m.parent={id,port:'in'};Object.assign(e,{type:'damper',jn:1,sh:50,ang:clamp(num(e.ang)||30,10,90)});delete e.rv;delete e.sym;delete e.lm}
- else if(e.type==='damper'&&e.jn&&!e.yt){const m=childAt(id,'in');if(m)m.parent={id,port:'main'};delete e.jn;delete e.link;delete e.sh;Object.assign(e,{type:'tee',lm:.8,lb:num(e.lb)>0?e.lb:.5,lbm:'axis',sense:e.sense||-1,plane:e.plane||'vertical',bdir:e.bdir||''})}}
+  const m=childAt(id,'main');if(m)m.parent={id,port:'in'};Object.assign(e,{type:'damper',jn:1,sh:50,ang:clamp(num(e.ang)||30,10,90)});delete e.rv;delete e.sym}
+ else if(e.type==='damper'&&e.jn&&!e.yt){const m=childAt(id,'in');if(m)m.parent={id,port:'main'};delete e.jn;delete e.link;delete e.sh;Object.assign(e,{type:'tee',lm:num(e.lm)>0?e.lm:.8,lb:num(e.lb)>0?e.lb:.5,lbm:'axis',sense:e.sense||-1,plane:e.plane||'vertical',bdir:e.bdir||''})}}
 function addElement(type0,target){if(S.els.length>=200)throw Error('В одной схеме — до 200 элементов.');const type=baseT(type0);if(type0==='join')throw Error('Развилка ставится кнопкой «Свести в тройник».');
  if(target&&linkedBy(target.id,target.port))throw Error('Этот конец присоединён к развилке. Стройте дальше от самой развилки.');
  let port={...target};const owner=port.id==='fan'?'fan':byId(port.id);if(!owner)throw Error('Выберите элемент или свободный вход «+».');
@@ -706,9 +706,11 @@ function geometry0(C,m,PB){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id
   else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,lo,xj,foot,xm,Lc}=teeLens(e,D,Db),join=add(P,mul(f.t,xj)),main=add(P,mul(f.t,Math.max(Lm,m*.8))),bnv=branchNormal(f,e),bf=turnF(f,bnv,(e.rv?180-clamp(num(e.ang)||45,10,90):clamp(num(e.ang)||45,10,90))*D2R),bp=add(join,mul(bf.t,Math.max(Lb,m*.8)));
    Object.assign(g,{bn:bnv,b:main,pts:[P,main],join,bs:add(join,mul(bf.t,lo)),bend:bp,tb:bf.t,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:f.t});visit(e.id,'main',main,f,depth+1);visit(e.id,'branch',bp,bf,depth+1)}
   else if(e.type==='damper'&&e.jn){let f2=f;const pb=PB&&PB[e.id];if(pb&&e.yt){const d=sub(f.t,norm(sub(pb,P)));if(len(d)>.1)f2=frameFor(norm(d))}
-   if(!e.yt){const uA=mul(f.t,-1),an=clamp(num(e.ang)||30,10,90)*D2R;let n=null;if(pb){const w=sub(pb,P),pp=sub(w,mul(uA,dot(w,uA)));if(len(pp)>.02)n=norm(pp)}if(!n)n=branchNormal(f,e);
-    g.sl=num(e.lb)>0?num(e.lb):Math.max(.4,D*2.5,m*.8);g.sd=norm(add(mul(uA,Math.cos(an)),mul(n,Math.sin(an))));g.se=add(P,mul(g.sd,g.sl))}
-  const b=add(P,mul(f2.t,Math.max(.25,m)));g.b=b;g.pts=[P,b];g.tOut=f2.t;g.jn=1;visit(e.id,'in',b,f2,depth+1)}
+   if(!e.yt){const lk=e.link&&byId(e.link.id),Db=lk?Dm(lk.id):D,T=teeLens(e,D,Db),Lmn=Math.max(T.Lm,m*.8),J=add(P,mul(f.t,Lmn-T.xj)),uA=mul(f.t,-1),an=clamp(num(e.ang)||30,10,90)*D2R;
+    let n=null;if(pb){const w=sub(pb,J),pp=sub(w,mul(uA,dot(w,uA)));if(len(pp)>.02)n=norm(pp)}if(!n)n=branchNormal(f,e);
+    g.sd=norm(add(mul(uA,Math.cos(an)),mul(n,Math.sin(an))));g.sl=Math.max(T.Lb,m*.8);Object.assign(g,{jp:J,bs:add(J,mul(g.sd,T.lo)),se:add(J,mul(g.sd,g.sl)),Db,Lm:Lmn,Lb:T.Lb,foot:T.foot});
+    const b=add(P,mul(f.t,Lmn));g.b=b;g.pts=[P,b];g.tOut=f.t;g.jn=1;visit(e.id,'in',b,f,depth+1)}
+  else{const b=add(P,mul(f2.t,Math.max(.25,m)));g.b=b;g.pts=[P,b];g.tOut=f2.t;g.jn=1;visit(e.id,'in',b,f2,depth+1)}}
   else if(e.type==='damper'){const b=add(P,mul(f.t,Math.max(e.fan2?.6:.25,m)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='source'&&e.slot){const L=Math.max(.1,m*1.5,num(e.len)||0),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(f.t,Lc)),b=add(c,mul(f.t,L));Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:f.t,sn:slotN(f.t,e),L});visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='source'){const st=add(P,mul(f.t,Math.max(D,.15,m*.6))),cr=coneR(D),he=add(st,mul(f.t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:cr,tOut:f.t})}
@@ -752,6 +754,8 @@ function geometryFlat0(C,g3){const G3=g3||geometry(C),m=shMin(SHN),G={el:{},port
    visit(e.id,'main',main,mt,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
   else if(e.type==='tee'){const br=childAt(e.id,'branch'),Db=br?Dm(br.id):D,{Lm,Lb,Lo,Li,xj,foot,xm,Lc}=teeLens(e,D,Db),join=P,main=add(P,mul(t,Math.max(Lm,m*.8))),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,clamp(num(e.ang)||45,10,90)),bt=cw(t,tr.s*clamp(num(e.ang)||45,10,90)*D2R),bp=add(P,mul(bt,Math.max(Lo,m*.8)));   // на схеме: линия ответвления от начала тройника, длина фланец–фланец
    Object.assign(g,{b:main,pts:[P,main],join,bs:P,bend:bp,tb:bt,Db,Lm,Lb,Lo,Li,xj,foot,xm,Lc,tOut:t,s2:tr.s});visit(e.id,'main',main,t,depth+1);visit(e.id,'branch',bp,bt,depth+1)}
+  else if(e.type==='damper'&&e.jn&&!e.yt){const lk=e.link&&byId(e.link.id),Db=lk?Dm(lk.id):D,T=teeLens(e,D,Db),Lmn=Math.max(T.Lm,m*.8),J=add(P,mul(t,Lmn-T.xj)),an=180-clamp(num(e.ang)||30,10,90),g3=G3.el[e.id],tr=turn2(t,g3&&g3.sd,e,an),sd=cw(t,tr.s*an*D2R),sl=Math.max(T.Lb,m*.8),b=add(P,mul(t,Lmn));
+   Object.assign(g,{b,pts:[P,b],tOut:t,jp:J,sd,sl,se:add(J,mul(sd,sl)),jn:1});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='damper'){const b=add(P,mul(t,Math.max(.25,m)));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='source'&&e.slot){const L=Math.max(m*1.5,num(e.l2)>0?num(e.l2):Math.max(.1,num(e.len)||0)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(t,Lc)),b=add(c,mul(t,L)),g3=G3.el[e.id];let sn=V(-t.y,t.x,0);
    if(g3&&g3.sn){const pj=V(g3.sn.x,g3.sn.y,0);if(len(pj)>.2&&dot(pj,sn)<0)sn=mul(sn,-1)}Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:t,sn,L});visit(e.id,'in',b,t,depth+1)}
@@ -887,7 +891,7 @@ function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(
  const walk=(owner,port,d,depth)=>{if(depth>400)return;const e=childAt(owner,port);
   if(!e){const gp=G.ports.find(x=>x.id===owner&&x.port===port);if(gp){const p2=P(gp.p,d);L.ports.push({id:owner,port,p:p2,t:dir2(gp.t),jn:gp.jn});grow(p2)}return}
   const g=G.el[e.id];if(!g)return;const r={id:e.id,type:e.type};L.el[e.id]=r;r.pts=(g.pts||[]).map(p=>P(p,d));r.pts.forEach(grow);
-  if(g.se)r.se=P(g.se,d);
+  if(g.se)r.se=P(g.se,d);if(g.jp)r.jp=P(g.jp,d);
   if(e.type==='tee'){r.br=[P(g.yt?g.join:g.a,d),P(g.bend,d)];r.br.forEach(grow);walk(e.id,'main',d,depth+1);walk(e.id,'branch',d,depth+1);return}
   if(e.type==='source'&&e.slot){const a=r.pts[0],b=r.pts[r.pts.length-1],u=len(sub(a,b))>.05?norm(sub(a,b)):dir2(mul(g.t,-1))||V(0,-1),rot=Math.round(Math.atan2(u.x,-u.y)*R2D*10)/10,s={type:'slot',id:e.id,e,rot,mir:false,x:b.x,y:b.y};
    const sn=dir2(g.sn||V(0,-1,0)),pu=perp(u),k=sn?dot(sn,pu):0;r.sn=Math.abs(k)>.15?(k>0?pu:mul(pu,-1)):(pu.y>=0?pu:mul(pu,-1));r.c=g.c?P(g.c,d):a;addSym(s);r.sym=s;walk(e.id,'in',d,depth+1);return}
@@ -1040,7 +1044,7 @@ function doc2(inter,X){const C=compile(),flat=S.sheet.mode==='flat',sh=S.sheet,[
   if(e.slot&&r.pts.length>1){const a=r.c||r.pts[0],b=r.pts[r.pts.length-1],l=len(sub(b,a));if(l>2){const u=norm(sub(b,a)),n=r.sn||perp(u),o=1.1,m=Math.min(1.5,l*.15),p0=add(add(a,mul(u,m)),mul(n,o)),p1=add(add(b,mul(u,-.6)),mul(n,o));let d=`M${f2(p0.x)} ${f2(p0.y)}L${f2(p1.x)} ${f2(p1.y)}`;
     const L1=len(sub(p1,p0)),k=Math.max(2,Math.round(L1/1.6));for(let i=0;i<=k;i++){const q=add(p0,mul(sub(p1,p0),i/k)),q2=sub(q,mul(n,o*.75));d+=`M${f2(q.x)} ${f2(q.y)}L${f2(q2.x)} ${f2(q2.y)}`}
     g+=pth(d,TN,'class="slotm"');const xs=[p0.x,p1.x],ys=[p0.y,p1.y];OBS.push({x0:Math.min(...xs)-.3,y0:Math.min(...ys)-.3,x1:Math.max(...xs)+.3,y1:Math.max(...ys)+.3})}}
-  if(e.type==='damper'&&e.jn){const a=r.pts[0],lp=L.ports.find(p=>p.jn===id);g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none"/>`+(r.se?`<path d="M${f2(a.x)} ${f2(a.y)}L${f2(r.se.x)} ${f2(r.se.y)}" stroke="#000" stroke-width="${TH}" fill="none"/>`:'')+(lp?`<path d="M${f2(lp.p.x)} ${f2(lp.p.y)}L${f2((r.se||a).x)} ${f2((r.se||a).y)}" stroke="#000" stroke-width="${TH}" fill="none"/>`:'')+`<circle cx="${f2(a.x)}" cy="${f2(a.y)}" r=".7" fill="#000"/>`}
+  if(e.type==='damper'&&e.jn){const a=r.jp||r.pts[0],lp=L.ports.find(p=>p.jn===id);g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none"/>`+(r.se?`<path d="M${f2(a.x)} ${f2(a.y)}L${f2(r.se.x)} ${f2(r.se.y)}" stroke="#000" stroke-width="${TH}" fill="none"/>`:'')+(lp?`<path d="M${f2(lp.p.x)} ${f2(lp.p.y)}L${f2((r.se||a).x)} ${f2((r.se||a).y)}" stroke="#000" stroke-width="${TH}" fill="none"/>`:'')+(r.jp?'':`<circle cx="${f2(a.x)}" cy="${f2(a.y)}" r=".7" fill="#000"/>`)}
   else if(e.type==='damper'&&e.fan2){const a=r.pts[0],b=r.pts[1]||a,u=len(sub(b,a))>1e-6?norm(sub(b,a)):V(1,0),m=mul(add(a,b),.5),rr=3,n=perp(u),p1=add(m,mul(u,-rr)),p2=add(add(m,mul(u,rr*.5)),mul(n,rr*.87)),p3=add(add(m,mul(u,rr*.5)),mul(n,-rr*.87));
    g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none"/><circle cx="${f2(m.x)}" cy="${f2(m.y)}" r="${rr}" fill="#fff" stroke="#000" stroke-width="${TH}"/><path d="M${f2(p2.x)} ${f2(p2.y)}L${f2(p1.x)} ${f2(p1.y)}L${f2(p3.x)} ${f2(p3.y)}" stroke="#000" stroke-width="${MD}" fill="none"/><text x="${f2(m.x+rr+1.2)}" y="${f2(m.y+1.3)}" font-size="4" font-style="italic">${esc(e.pos||'В2')}</text>`;OBS.push({x0:m.x-rr,y0:m.y-rr,x1:m.x+rr+9,y1:m.y+rr})}
   else if(e.type==='damper'){const a=r.pts[0],b=r.pts[1]||a,u=len(sub(b,a))>1e-6?norm(sub(b,a)):V(1,0),m=mul(add(a,b),.5),rr=1.7,d=norm(add(u,perp(u)));g+=`<path d="${pl(r.pts)}" stroke="#000" stroke-width="${TH}" fill="none"/><circle cx="${f2(m.x)}" cy="${f2(m.y)}" r="${rr}" fill="#fff" stroke="#000" stroke-width="${MD}"/>`+ln(add(m,mul(d,rr*1.5)),sub(m,mul(d,rr*1.5)),MD);OBS.push({x0:m.x-rr,y0:m.y-rr,x1:m.x+rr,y1:m.y+rr})}
@@ -1406,7 +1410,8 @@ function build3(){if(!GL.ok)return;const gl=GL.gl,C=compile(),G=geometry(C);LAST
    if(Math.abs(rp-r)>5e-4&&L>.05){const half=(rp<r?15:30)/2*D2R,want=Math.abs(r-rp)/Math.tan(half),room=Math.max(.04,L-(g.foot||0)-.02);c0=sub(g.b,mul(u,Math.min(want,room,L*.9)));R3.cones++}
    cyl(mb,g.a,c0,r,r,22,false);if(c0!==g.b)cyl(mb,c0,g.b,r,rp,22,false);const rb=g.Db/2;cyl(mb,g.bs||g.join,g.bend,rb,rb,20,false);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,rp],[g.bend,g.tb,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);
    R3.picks.push({k:'seg',id,a:g.a,b:g.b,r},{k:'seg',id,a:g.bs||g.join,b:g.bend,r:rb})}
-  else if(e.type==='damper'&&e.jn){cyl(mb,g.a,g.b,r,r,22,false);if(g.se){cyl(mb,g.a,g.se,r*.9,r*.9,20,true);R3.picks.push({k:'seg',id,a:g.a,b:g.se,r})}sphere(mb,g.a,r*1.15,14,10);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:r*1.3})}
+  else if(e.type==='damper'&&e.jn){cyl(mb,g.a,g.b,r,r,22,false);if(g.se&&g.jp){const rb=(g.Db||g.D)/2;cyl(mb,g.bs||g.jp,g.se,rb,rb,20,false);for(const[p,t,rr]of[[g.a,g.t,r],[g.b,g.t,r],[g.se,g.sd,rb]])cyl(mb,p,add(p,mul(t,-.02)),rr*1.08,rr*1.08,18,true);R3.picks.push({k:'seg',id,a:g.bs||g.jp,b:g.se,r:rb})}
+   else{if(g.se){cyl(mb,g.a,g.se,r*.9,r*.9,20,true);R3.picks.push({k:'seg',id,a:g.a,b:g.se,r})}sphere(mb,g.a,r*1.15,14,10)}R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:r*1.3})}
   else if(e.type==='damper'&&e.fan2){const q=anyPerp(g.t),m=mul(add(g.a,g.b),.5),R2=Math.max(r*1.9,.22);cyl(mb,g.a,g.b,r*1.05,r*1.05,22,true);cyl(mb,add(m,mul(g.t,-.2)),add(m,mul(g.t,.2)),R2,R2,26,true);cyl(mb,add(m,mul(q,R2)),add(m,mul(q,R2+.3)),.13,.13,16,true);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:R2})}
   else if(e.type==='damper'){cyl(mb,g.a,g.b,r*1.12,r*1.12,22,true);const q=anyPerp(g.t),m=mul(add(g.a,g.b),.5);cyl(mb,add(m,mul(q,r*1.1)),add(m,mul(q,r*1.1+.16)),.015,.015,8,true);box(mb,add(m,mul(q,r*1.1+.17)),.07,.02,.02);R3.picks.push({k:'seg',id,a:g.a,b:g.b,r:r*1.2})}
   else if(e.type==='source'&&g.slot){const t=g.t,c=g.c||g.a,rs=(g.Ds||g.D)/2,L=len(sub(g.b,c)),n=g.sn||V(0,-1,0),sm=new MB(),m0=Math.min(.12,L*.1);if(g.Lc>1e-4)cyl(mb,g.a,c,r,rs,22,false);cyl(mb,c,g.b,rs,rs,22,false);if(!childAt(e.id,'in'))cyl(mb,sub(g.b,mul(t,.012)),g.b,rs*1.04,rs*1.04,22,true);
@@ -1870,7 +1875,7 @@ function calcRun(){
   if(e.type==='duct'){const L=len(sub(g.b,g.a)),sl=slopeOf(g.t);r.L+=L;r.parts.push({id:e.id,L,sl,duct:1,lab:'труба'});
    }
   else if(e.type==='bend'){const a=Math.acos(clamp(dot(norm(g.t),norm(g.tOut)),-1,1))*R2D,rd=bendRD(e,r.D*1000),Rr=rd*r.D,arc=Rr*a*D2R;r.L+=arc;r.parts.push({id:e.id,L:arc,lab:'дуга отвода R·θ'});const k=(ref?elbowRef:elbowK)(a,rd);addLoc(r,`Отвод ${fmt(a,1)}°, R=${fmt(rd,e.rm==='len'?2:1)}D`+(e.rm==='len'?' (по длинам дуги)':''),k,k*r.pd,e.id)}
-  else if(e.type==='damper'&&e.jn){r.L+=.25;r.parts.push({id:e.id,L:.25,lab:'развилка'});joinsL.push({e,r})}
+  else if(e.type==='damper'&&e.jn){const L=g.jp?len(sub(g.b,g.a)):.25;r.L+=L;r.parts.push({id:e.id,L,lab:g.jp?'прямой проход перевёрнутого тройника':'развилка'});joinsL.push({e,r})}
   else if(e.type==='damper'&&e.fan2){r.L+=.25;r.parts.push({id:e.id,L:.25,lab:'корпус вентилятора 2'});fans2.push({e,r})}
   else if(e.type==='damper'){r.L+=.25;r.parts.push({id:e.id,L:.25,lab:'корпус клапана'});const k=num(e.zeta)>0?num(e.zeta):.2;addLoc(r,'Клапан (открыт)',k,k*r.pd,e.id)}
   else if(e.type==='source'&&e.slot){const sq=srcQ(e),q=sq.q;if(sq.ok)sumQ+=q;else missQ++;const si=slotOf(e,q,r.d,{ref,rho});
@@ -2338,7 +2343,7 @@ function inspector(){const C=compile(),G=geometry(C),id=U.sel;
    +(e.yt?'':FL('Длина патрубка',NF('e.lb',e.lb,'м','авто')))+KVh('Второй выход',lk?'присоединён к '+code(lk.id):'свободен')
    +`<div class="row">${lk?`<button class="btn" data-a="jdet">Отсоединить ветвь</button>`:`<button class="btn pri" data-a="jatt2">${U.joinTo===e.id?'Нажмите «+» второй ветви…':'Присоединить ветвь'}</button>`}</div>`
    +(lk?FL('Доля присоединённой ветви, %',NF('e.sh',e.sh,'','50')):'')
-   +`<p class="note">Перевёрнутый тройник стоит по ходу построения задом наперёд: дальше от него идёт одна общая труба, а назад, к вентилятору, смотрят два конца — тот, на котором он стоит, и патрубок под углом. К патрубку присоединяется конец второй ветви, идущей от вентилятора: нажмите «Присоединить ветвь», затем красный «+» на её конце. Когда ветвь присоединена, патрубок сам поворачивается в её сторону. Воздух из общей трубы делится между двумя ветвями; доля — какая часть идёт по присоединённой.</p>`}
+   +`<p class="note">Перевёрнутый тройник — обычный, развёрнутый целиком на 180°: прямой проход и ответвление смотрят назад, к вентилятору, а общий выход — вперёд, по ходу построения; от него сеть идёт дальше одной трубой. К патрубку присоединяется конец второй ветви, идущей от вентилятора: нажмите «Присоединить ветвь», затем красный «+» на её конце. Когда ветвь присоединена, патрубок сам поворачивается в её сторону. Воздух из общей трубы делится между двумя ветвями; доля — какая часть идёт по присоединённой.</p>`}
  else if(e.type==='damper'&&e.fan2)h+=FL('Обозначение',TF('e.pos',e.pos,'В2'))+FL('Марка',TF('e.model',e.model||'',''))+FL('Давление, Па',NF('e.fp',e.fp,'','авто · поровну'))+`<p class="note">Второй вентилятор стоит в трубе последовательно с главным: давления складываются, подача — по своему участку. Оставьте давление пустым — сеть поделится между вентиляторами поровну; или задайте давление по каталогу при подаче этого участка. Подача, давление и мощность — во вкладке «Расчёт», в замечаниях.</p>`;
  else if(e.type==='damper')h+=FL('ζ клапана',NF('e.zeta',e.zeta,'','0,2 · открыт'))+`<p class="note">Дроссель-клапан для увязки ветви. Диаметр — по участку. Нужный ζ для увязки показан во вкладке «Расчёт».</p>`;
  if(f2d&&U.view!=='d2')h+=f2d;
