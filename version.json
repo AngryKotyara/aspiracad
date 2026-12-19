@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.32",
- "build": 40,
+ "version": "1.7.33",
+ "build": 41,
  "date": "2026-12-20",
- "file": "app/aspiracad-40.html",
- "size": 499052,
- "sha256": "60652c3839a3f8274104b58b1fa750bd4897e1b5edb77cacd5884630aa69dbb8",
+ "file": "app/aspiracad-41.html",
+ "size": 504048,
+ "sha256": "e3b5bbce8d26cd47cfd14424fb3704cae98cb3589f4c6d27f9b0ee8f71949edc",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Обычный тройник можно перевернуть: «Разворот» в панели тройника — ответвление наклоняется в обратную сторону вдоль трубы"
+  "«Разворот» переворачивает тройник целиком: дальше идёт общая труба, назад смотрит патрубок под углом, к нему присоединяется вторая ветвь"
  ]
 }
