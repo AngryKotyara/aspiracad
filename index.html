@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.38',APP_BUILD=46;
+<script>var APP_VER='1.7.39',APP_BUILD=47;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -696,7 +696,7 @@ function arcTurn(P,t,dst,R,mid){const pts=[P],angs=[],d=norm(dst);let cur=norm(t
 const SH_MIN=6;let SHN=0;const shMin=N=>N>0?SH_MIN*N/1000:0;
 // сокращение длинных труб на листе (с линией обрыва): труба длиннее bk рисуется bk + 10 % остатка, но не длиннее 2·bk; подпись l — настоящая длина
 // bk — число (порог) или {cap, skip} — порог и трубы, которые не сокращаются (иначе на листе появятся пересечения)
-let LASTLBL=null,LASTBK=null;const brkL=(L,bk,id)=>{const c=bk&&typeof bk==='object'?(bk.per&&bk.per.has(id)?bk.per.get(id):bk.cap):bk;return c>0&&L>c?Math.min(2*c,c+.1*(L-c)):L};
+let LASTLBL=null,LASTBK=null;const brkL=(L,bk,id)=>{if(bk&&typeof bk==='object'&&bk.len&&bk.len.has(id))return bk.len.get(id);const c=bk&&typeof bk==='object'?(bk.per&&bk.per.has(id)?bk.per.get(id):bk.cap):bk;return c>0&&L>c?Math.min(2*c,c+.1*(L-c)):L};   // len — длина пары труб контура, сокращённых на одну величину
 function brkAuto(){const ls=S.els.filter(e=>e.type==='duct').map(e=>num(e.len)||0).filter(x=>x>.05).sort((a,b)=>a-b);if(ls.length<3)return 0;const med=ls[Math.floor(ls.length/2)];return Math.max(3,Math.round(6*med)/2)}
 function brkCap(){const sh=S.sheet||{};if(sh.brk===false)return 0;const v=num(sh.brkL);return v>0?v:brkAuto()}
 function joinMark(G){G.joins=[];for(const j of S.els)if(j.jn&&j.link){const p=G.ports.find(x=>x.id===j.link.id&&x.port===j.link.port),g=G.el[j.id];if(p&&g&&g.a){p.jn=j.id;const d=sub(p.p,g.a),L=len(d);
@@ -705,11 +705,11 @@ function joinMark(G){G.joins=[];for(const j of S.els)if(j.jn&&j.link){const p=G.
 // с развилками — два прохода: сначала узнаём, где конец присоединённой ветви (Y-развилка поворачивает общую трубу по биссектрисе)
 function geometry(C,m=0,bk=0){const js=S.els.filter(e=>e.jn&&e.link);if(!js.length)return geometry0(C,m,null,bk);const G0=geometry0(C,m,null,bk),PB={};
  for(const j of js){const p=G0.ports.find(x=>x.id===j.link.id&&x.port===j.link.port);if(p)PB[j.id]=p.p}return joinMark(geometry0(C,m,PB,bk))}
-function geometry0(C,m,PB,bk=0){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dOf(id)/1000;
+function geometry0(C,m0,PB,bk=0){const m=m0,G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,Dm=id=>C.dOf(id)/1000,LP=(m0>0||bk)&&S.els.some(e=>e.jn&&e.link)?loopIds():null,lp=id=>!!(LP&&LP.has(id));   // замкнутый контур на листе — в настоящих длинах
  const fanE={type:'fan',x:+F.x||0,y:+F.y||0,z:+F.z||0,rot:FANROT[F.dir]??90,size:1,sp:fanSpec(F)};fanE.roll=+F.roll||0;fanE.rollY=((fanE.sp||SYM3.fan).ports[0]||[0,0,0])[1];G.fan=fanE;
  const visit=(owner,port,P,f,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t:f.t});return}
-  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t:f.t,D,f};G.el[e.id]=g;
-  if(e.type==='duct'){const L0=Math.max(0,num(e.len)||0),L=Math.max(m,brkL(L0,bk,e.id)),b=add(P,mul(f.t,L));g.b=b;g.pts=[P,b];g.tOut=f.t;if(L<L0*.75-1e-9)g.brk=1;visit(e.id,'in',b,f,depth+1)}
+  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t:f.t,D,f},m=lp(e.id)?0:m0;G.el[e.id]=g;   // в контуре — без «не короче на листе»: иначе контур не замкнётся
+  if(e.type==='duct'){const L0=Math.max(0,num(e.len)||0),L=lp(e.id)?(bk&&bk.len&&bk.len.has(e.id)?bk.len.get(e.id):L0):Math.max(m,brkL(L0,bk,e.id)),b=add(P,mul(f.t,L));g.b=b;g.pts=[P,b];g.tOut=f.t;if(L<L0*.75-1e-9)g.brk=1;visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='bend'){const a=clamp(num(e.ang)||0,0,180),R=Math.max(D*bendRD(e,D*1000),m*.4),n=bendNormal(f,e),steps=Math.max(2,Math.ceil(a/6)),pts=[];g.n=n;
    for(let i=0;i<=steps;i++){const s=a*i/steps*D2R;pts.push(add(add(P,mul(f.t,R*Math.sin(s))),mul(n,R*(1-Math.cos(s)))))}
    const fo=a>0.01?turnF(f,n,a*D2R):f;g.pts=pts;g.b=pts[pts.length-1];g.tOut=fo.t;g.R=R;visit(e.id,'in',g.b,fo,depth+1)}
@@ -726,7 +726,7 @@ function geometry0(C,m,PB,bk=0){const G={el:{},ports:[],eqs:[],warn:[]},F=S.fan,
     const b=add(P,mul(f.t,Lmn));g.b=b;g.pts=[P,b];g.tOut=f.t;g.jn=1;visit(e.id,'in',b,f,depth+1)}
   else{const b=add(P,mul(f2.t,Math.max(.25,m)));g.b=b;g.pts=[P,b];g.tOut=f2.t;g.jn=1;visit(e.id,'in',b,f2,depth+1)}}
   else if(e.type==='damper'){const b=add(P,mul(f.t,Math.max(e.fan2?.6:.25,m)));g.b=b;g.pts=[P,b];g.tOut=f.t;visit(e.id,'in',b,f,depth+1)}
-  else if(e.type==='source'&&e.slot){const L0=Math.max(.1,num(e.len)||0),L=Math.max(.1,m*1.5,brkL(L0,bk,e.id)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(f.t,Lc)),b=add(c,mul(f.t,L));if(L<L0*.75-1e-9)g.brk=1;Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:f.t,sn:slotN(f.t,e),L});visit(e.id,'in',b,f,depth+1)}
+  else if(e.type==='source'&&e.slot){const L0=Math.max(.1,num(e.len)||0),L=lp(e.id)?L0:Math.max(.1,m*1.5,brkL(L0,bk,e.id)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(f.t,Lc)),b=add(c,mul(f.t,L));if(L<L0*.75-1e-9)g.brk=1;Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:f.t,sn:slotN(f.t,e),L});visit(e.id,'in',b,f,depth+1)}
   else if(e.type==='source'){const st=add(P,mul(f.t,Math.max(D,.15,m*.6))),cr=coneR(D),he=add(st,mul(f.t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:cr,tOut:f.t})}
   else if(e.type==='exh'){g.b=add(P,mul(f.t,.05));g.pts=[P,g.b];g.tOut=f.t}
   else if((e.type==='cyclone'||e.type==='filter')&&C.side[e.id]==='out'){
@@ -754,12 +754,12 @@ function turn2(t,d3,e,ang){const pj=d3?V(d3.x,d3.y,0):V();let sd=null,ad=null;
  else{sd=e.type==='tee'?(+e.sense||-1):(+e.sense||1);ad=ang}
  const s=e.s2!=null&&e.s2!==''?(+e.s2>=0?1:-1):(sd>=0?1:-1),a=optN(e.a2)??ad;return{s,a}}
 function geometryFlat(C,g3,bk=0){return joinMark(geometryFlat0(C,g3,bk))}
-function geometryFlat0(C,g3,bk=0){const G3=g3||geometry(C),m=shMin(SHN),G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
+function geometryFlat0(C,g3,bk=0){const G3=g3||geometry(C),m0=shMin(SHN),m=m0,G={el:{},ports:[],eqs:[],flat:true},F=S.fan,Dm=id=>C.dOf(id)/1000,LP=S.els.some(e=>e.jn&&e.link)?loopIds():null,lp=id=>!!(LP&&LP.has(id)&&!(num((byId(id)||{}).l2)>0)),cw=(t,a)=>{const c=Math.cos(a),s=Math.sin(a);return norm(V(t.x*c+t.y*s,-t.x*s+t.y*c,0))};
  const hin=H2[F.h2]||(F.dir==='+x'?H2['+x']:H2['-x']),hout=H2[F.ho2]||H2['+y'];G.fan={type:'fan',x:+F.x||0,y:+F.y||0,z:0,rot:90,size:1,sp:fanSpec(F)};G.g3=G3;G.fanOutDir=hout;
  const fsp=G.fan.sp,hA=fsp?fsp.hA:.75,ri=fsp?fsp.inR:.45;G.fanInDir=hin;G.fanInP=V(G.fan.x+hin.x*ri,G.fan.y+hA+hin.y*ri,0);G.fanOutP=V(G.fan.x+(fsp?fsp.ports[1][0]:0),G.fan.y+(fsp?fsp.h:1.45),0);
  const visit=(owner,port,P,t,depth)=>{if(depth>400)return;const e=childAt(owner,port);if(!e){G.ports.push({id:owner,port,p:P,t});return}
-  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t,D};G.el[e.id]=g;
-  if(e.type==='duct'){const L0=Math.max(0,num(e.len)||0),L=Math.max(m,num(e.l2)>0?num(e.l2):brkL(L0,bk,e.id)),b=add(P,mul(t,L));Object.assign(g,{b,pts:[P,b],tOut:t});if(L<L0*.75-1e-9)g.brk=1;visit(e.id,'in',b,t,depth+1)}
+  const D=Dm(e.id),g={id:e.id,type:e.type,a:P,t,D},m=lp(e.id)?0:m0;G.el[e.id]=g;
+  if(e.type==='duct'){const L0=Math.max(0,num(e.len)||0),L=lp(e.id)?(bk&&bk.len&&bk.len.has(e.id)?bk.len.get(e.id):L0):Math.max(m,num(e.l2)>0?num(e.l2):brkL(L0,bk,e.id)),b=add(P,mul(t,L));Object.assign(g,{b,pts:[P,b],tOut:t});if(L<L0*.75-1e-9)g.brk=1;visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='bend'){const g3=G3.el[e.id],tr=turn2(t,g3&&g3.tOut,e,num(e.ang)||0),a=clamp(tr.a,0,180),s=tr.s,R=Math.max(D*bendRD(e,D*1000),m*.4),n=s>0?V(t.y,-t.x,0):V(-t.y,t.x,0),steps=Math.max(2,Math.ceil(a/6)),pts=[];
    for(let i=0;i<=steps;i++){const f=a*i/steps*D2R;pts.push(add(add(P,mul(t,R*Math.sin(f))),mul(n,R*(1-Math.cos(f)))))}const to=cw(t,s*a*D2R);Object.assign(g,{pts,b:pts[pts.length-1],tOut:to,R,s2:s,a2:a});visit(e.id,'in',g.b,to,depth+1)}
   else if(e.type==='tee'&&e.yt){const mc=childAt(e.id,'main'),br=childAt(e.id,'branch'),D1=mc?Dm(mc.id):D,D2=br?Dm(br.id):D,y=yMin(yLens(e,D,D1,D2),m),g3=G3.el[e.id],tr=turn2(t,g3&&g3.tb,e,y.beta),
@@ -771,7 +771,7 @@ function geometryFlat0(C,g3,bk=0){const G3=g3||geometry(C),m=shMin(SHN),G={el:{}
   else if(e.type==='damper'&&e.jn&&!e.yt){const lk=e.link&&byId(e.link.id),Db=lk?Dm(lk.id):D,T=teeLens(e,D,Db),Lmn=Math.max(T.Lm,m*.8),J=add(P,mul(t,Lmn-T.xj)),an=180-clamp(num(e.ang)||30,10,90),g3=G3.el[e.id],tr=turn2(t,g3&&g3.sd,e,an),sd=cw(t,tr.s*an*D2R),sl=Math.max(T.Lb,m*.8),b=add(P,mul(t,Lmn));
    Object.assign(g,{b,pts:[P,b],tOut:t,jp:J,sd,sl,se:add(J,mul(sd,sl)),jn:1});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='damper'){const b=add(P,mul(t,Math.max(.25,m)));Object.assign(g,{b,pts:[P,b],tOut:t});visit(e.id,'in',b,t,depth+1)}
-  else if(e.type==='source'&&e.slot){const L0=Math.max(.1,num(e.len)||0),L=Math.max(m*1.5,num(e.l2)>0?num(e.l2):brkL(L0,bk,e.id)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(t,Lc)),b=add(c,mul(t,L)),g3=G3.el[e.id];let sn=V(-t.y,t.x,0);
+  else if(e.type==='source'&&e.slot){const L0=Math.max(.1,num(e.len)||0),L=lp(e.id)?L0:Math.max(m*1.5,num(e.l2)>0?num(e.l2):brkL(L0,bk,e.id)),Ds=slotDs(e,srcQ(e).q,D*1000)/1000,Lc=Ds>D+1e-4?(Ds-D)/2/Math.tan(15*D2R):0,c=add(P,mul(t,Lc)),b=add(c,mul(t,L)),g3=G3.el[e.id];let sn=V(-t.y,t.x,0);
    if(g3&&g3.sn){const pj=V(g3.sn.x,g3.sn.y,0);if(len(pj)>.2&&dot(pj,sn)<0)sn=mul(sn,-1)}if(L<L0*.75-1e-9)g.brk=1;Object.assign(g,{slot:1,Ds,Lc,c,b,pts:[P,b],tOut:t,sn,L});visit(e.id,'in',b,t,depth+1)}
   else if(e.type==='source'){const st=add(P,mul(t,Math.max(D,.15,m*.6))),he=add(st,mul(t,coneL(D)));Object.assign(g,{b:he,pts:[P,st],hood:[st,he],coneR:coneR(D),tOut:t})}
   else if(e.type==='exh'){Object.assign(g,{b:add(P,mul(t,.05)),tOut:t});g.pts=[P,g.b]}
@@ -879,17 +879,31 @@ function segHit(a,b,R){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;for(const[p,q]o
 const segIntersect=(a,b,c,d)=>{const o=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);const d1=o(a,b,c),d2=o(a,b,d),d3=o(c,d,a),d4=o(c,d,b);return d1*d2<0&&d3*d4<0};
 // какие длинные трубы сократить на листе: все длиннее порога; если из-за этого линии начинают пересекаться — трубе, сильнее всего
 // влияющей на пересечения, порог удваивается (сокращается меньше), пока пересечений не станет столько же, сколько без сокращения
-function brkPick(C,flat){const cap=brkCap();if(!(cap>0))return null;const cand=S.els.filter(e=>(e.type==='duct'||e.type==='source'&&e.slot)&&(num(e.len)||0)>cap&&!(flat&&num(e.l2)>0));   // щелевой воздухоприёмник — тоже трубаif(!cand.length)return null;
+// трубы замкнутого контура («Свести в тройник»: ветвь до развилки и вторая ветвь до присоединённого конца) не сокращаются:
+// иначе ветви укоротились бы по-разному и соединение на листе перекосилось бы (деформация)
+function loopPaths(){const L=[],up=id=>{const p=[];let x=id;for(let i=0;x&&x!=='fan'&&i<1000;i++){p.push(x);const e=byId(x);if(!e)break;x=e.parent.id}return p};
+ for(const j of S.els)if(j.jn&&j.link&&byId(j.link.id)){const a=up(j.id),b=up(j.link.id),sb=new Set(b),lca=a.find(x=>sb.has(x)),cut=p=>{const i=lca?p.indexOf(lca):-1;return i>=0?p.slice(0,i):p};L.push({a:cut(a).filter(x=>x!==j.id),b:cut(b),lca})}
+ return L}
+function loopIds(){const out=new Set();for(const l of loopPaths()){for(const x of l.a)out.add(x);for(const x of l.b)out.add(x);if(l.lca)out.add(l.lca)}for(const j of S.els)if(j.jn&&j.link)out.add(j.id);return out}
+// в контуре можно сократить две параллельные трубы (по одной в каждой ветви) на одну и ту же величину — контур замкнётся как прежде
+function loopBrk(cap,flat,C){const len=new Map(),used=new Set();let G=null;
+ for(const lp of loopPaths()){const dk=ids=>ids.filter(id=>{const e=byId(id);return e&&e.type==='duct'&&!used.has(id)&&(num(e.len)||0)>cap&&!(flat&&num(e.l2)>0)});const A=dk(lp.a),B=dk(lp.b);if(!A.length||!B.length)continue;
+  if(!G)G=flat?geometryFlat(C):geometry(C);const dir=id=>{const g=G.el[id];return g&&g.pts&&g.pts.length>1?norm(sub(g.pts[1],g.pts[0])):null};let best=null;
+  for(const x of A)for(const y of B){const tx=dir(x),ty=dir(y);if(!tx||!ty||dot(tx,ty)<.9995)continue;const m=Math.min(num(byId(x).len),num(byId(y).len));if(!best||m>best.m)best={x,y,m}}
+  if(!best)continue;const d=best.m-brkL(best.m,cap);if(d<=.05)continue;len.set(best.x,num(byId(best.x).len)-d);len.set(best.y,num(byId(best.y).len)-d);used.add(best.x);used.add(best.y)}
+ return len}
+function brkPick(C,flat){const cap=brkCap();if(!(cap>0))return null;const loop=loopIds(),lpLen=loopBrk(cap,flat,C),cand=S.els.filter(e=>(e.type==='duct'||e.type==='source'&&e.slot)&&(num(e.len)||0)>cap&&!(flat&&num(e.l2)>0)&&!loop.has(e.id));   // щелевой воздухоприёмник — тоже труба
+ if(!cand.length&&lpLen.size)return{cap,per:new Map([...loop].map(id=>[id,0])),len:lpLen,skip:new Set()};if(!cand.length)return null;
  const pj=projF(flat),geo=bk=>flat?geometryFlat(C,null,bk):geometry(C,shMin(SHN),bk),X=G=>{const sg=[];for(const id in G.el){const g=G.el[id],ps=g.pts||[];for(let i=0;i+1<ps.length;i++)sg.push({id,a:pj(ps[i]),b:pj(ps[i+1])});if(g.bend&&(g.bs||g.join))sg.push({id,a:pj(g.bs||g.join),b:pj(g.bend)})}
   // пересечения (×3) и сближения: линии разных элементов ближе 2 % размера схемы, но не касаются (касание — это соединение)
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of sg)for(const p of[q.a,q.b]){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}const dl=.02*Math.hypot(x1-x0,y1-y0);
   const pd=(p,a,b)=>{const ab=sub(b,a),l2=dot(ab,ab),t=l2>0?clamp(dot(sub(p,a),ab)/l2,0,1):0;return len(sub(p,add(a,mul(ab,t))))};
   let n=0;for(let i=0;i<sg.length;i++)for(let j=i+1;j<sg.length;j++){const A=sg[i],B=sg[j];if(A.id===B.id)continue;if(segIntersect(A.a,A.b,B.a,B.b)){n+=3;continue}
    const d=Math.min(pd(A.a,B.a,B.b),pd(A.b,B.a,B.b),pd(B.a,A.a,A.b),pd(B.b,A.a,A.b));if(d>1e-5&&d<dl)n++}return n};
- try{const x0=X(geo(0)),bk={cap};let x=X(geo(bk)),g=0;
-  bk.per=new Map();const lv=e=>bk.per.has(e.id)?bk.per.get(e.id):cap,nx=e=>{const c=lv(e);return c<=0||2*c>=(num(e.len)||0)?0:2*c};
+ try{const x0=X(geo(0)),bk={cap,per:new Map([...loop].map(id=>[id,0])),len:lpLen};let x=X(geo(bk)),g=0;
+  const lv=e=>bk.per.has(e.id)?bk.per.get(e.id):cap,nx=e=>{const c=lv(e);return c<=0||2*c>=(num(e.len)||0)?0:2*c};
   while(x>x0&&g++<cand.length*6){let best=null;for(const e of cand){const c0=lv(e);if(c0<=0)continue;bk.per.set(e.id,nx(e));const xi=X(geo(bk));if(c0===cap)bk.per.delete(e.id);else bk.per.set(e.id,c0);if(!best||xi<best.x)best={e,x:xi}}if(!best)break;bk.per.set(best.e.id,nx(best.e));x=best.x}
-  bk.skip=new Set(cand.filter(e=>lv(e)<=0).map(e=>e.id));return bk.skip.size>=cand.length?null:bk}catch(err){return null}}
+  bk.skip=new Set(cand.filter(e=>lv(e)<=0).map(e=>e.id));return bk.skip.size>=cand.length&&!lpLen.size?null:bk}catch(err){return null}}
 // a symbol drawn to scale can be small on the sheet — keep a finger-sized hit area
 const hitBB=b=>[Math.min(b[0],-5),Math.min(b[1],-6),Math.max(b[2],5),Math.max(b[3],4)];
 const symRect=s=>{const b=sdef(s).bb;return rectOf([[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>xf2(s,x,y)))};
@@ -1276,7 +1290,7 @@ function ov2(){if(!LAST2)return;const L=LAST2.L,z=U.z,sh=L.shift,r=(matchMedia('
 // lengthening wins, the trunk (the pipe right after the parting) is preferred. Repeated until the paper is clear.
 function spread2(k,dry,LG){const GAP=1.6,PW=.7;                         // мм of free paper between objects; half-width of a pipe line
  const up=id=>{const p=[];let x=id;for(let i=0;x&&x!=='fan'&&i<500;i++){p.push(x);const e=byId(x);if(!e)break;x=e.parent.id}p.push('fan');return p};   // id → … → fan
- const isDuct=id=>{const e=byId(id);return e&&e.type==='duct'};
+ const LPs=loopIds(),isDuct=id=>{const e=byId(id);return e&&e.type==='duct'&&!LPs.has(id)};   // трубы замкнутого контура не удлиняются — иначе соединение перекосится
  const m0=shMin(SHN),bk0=LASTBK,cur=e=>Math.max(m0,num(e.l2)>0?num(e.l2):brkL(Math.max(0,num(e.len)||0),bk0,e.id));   // короткая труба на листе не короче SH_MIN мм
  // smallest move s ≥ 0 along u that frees a box from a fixed box (both with the gap)
  const sepRR=(a,b,u)=>{let s=Infinity;if(u.x>1e-6)s=Math.min(s,(a.x1+GAP-b.x0)/u.x);if(u.x<-1e-6)s=Math.min(s,(b.x1-(a.x0-GAP))/-u.x);
