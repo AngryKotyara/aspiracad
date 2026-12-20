@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.35',APP_BUILD=43;
+<script>var APP_VER='1.7.36',APP_BUILD=44;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -69,9 +69,9 @@ button{cursor:pointer}
 .wk{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
 .stage{position:relative;background:var(--wk);overflow:hidden;touch-action:none}
 .view{position:absolute;inset:0}
-#svg2{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#svg2{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #v3{background:linear-gradient(var(--g1),var(--g2))}
-#cv3{width:100%;height:100%;display:block;touch-action:none}
+#cv3{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #lbl3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #lbl3 div{position:absolute;transform:translate(-50%,-120%);font:600 12px/1.2 Inter,sans-serif;background:color-mix(in srgb,var(--pn) 88%,transparent);border:1px solid var(--ln);padding:2px 6px;border-radius:6px;white-space:nowrap}
 #lbl3 div.tg{transform:translate(-50%,-50%);font:700 11px/1.25 Inter,sans-serif;padding:1px 6px;border:0;border-radius:5px;background:#124d9e;color:#fff}
@@ -1485,20 +1485,21 @@ const rel3=ev=>{const r=cv3.getBoundingClientRect();return{x:ev.clientX-r.left,y
 function pan3(dx,dy){const e=camEye(),f=norm(sub(C3.t,e)),r=norm(cross(f,V(0,1,0))),u=cross(r,f),k=C3.d*Math.tan(C3.fov/2)*2/GL.H;C3.t=add(C3.t,add(mul(r,-dx*k),mul(u,dy*k)))}
 function zoom3At(f,sx,sy){const r=ray3(sx,sy),nd=clamp(C3.d*f,.8,600),k=nd/C3.d,t=Math.abs(r.d.y)>1e-4?(C3.t.y-r.o.y)/r.d.y:-1;if(t>0&&t<C3.d*6){const P=add(r.o,mul(r.d,t));C3.t=add(P,mul(sub(C3.t,P),k))}C3.d=nd;draw3()}
 cv3.addEventListener('pointerdown',ev=>{cv3.setPointerCapture(ev.pointerId);PT3.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
- if(PT3.size===2){const[a,b]=[...PT3.values()];PIN3={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,ang:Math.atan2(b.y-a.y,b.x-a.x)};G3=null;return}
- G3={sx:ev.clientX,sy:ev.clientY,lx:ev.clientX,ly:ev.clientY,moved:false,btn:ev.button,mode:(ev.button===2||ev.button===1||ev.shiftKey)?'pan':'orbit'}});
+ if(PT3.size===2){const[a,b]=[...PT3.values()];PIN3={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,ang:Math.atan2(b.y-a.y,b.x-a.x)};if(G3)clearTimeout(G3.lpT);G3=null;return}
+ G3={sx:ev.clientX,sy:ev.clientY,lx:ev.clientX,ly:ev.clientY,moved:false,btn:ev.button,mode:(ev.button===2||ev.button===1||ev.shiftKey)?'pan':'orbit'};
+ const g=G3,s0=rel3(ev);if(ev.button===0)g.lpT=setTimeout(()=>{if(G3!==g||g.moved||PT3.size!==1)return;const h=pick3(s0.x,s0.y);if(h&&h.k!=='port'&&longPick(h.id))g.lp=1},LP_MS)});
 cv3.addEventListener('pointermove',ev=>{if(PT3.has(ev.pointerId))PT3.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
  if(PIN3&&PT3.size===2){const[a,b]=[...PT3.values()],d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,ang=Math.atan2(b.y-a.y,b.x-a.x),r=cv3.getBoundingClientRect();
   pan3(cx-PIN3.cx,cy-PIN3.cy);let da=ang-PIN3.ang;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;C3.yaw-=da;zoom3At(PIN3.d/Math.max(d,1),cx-r.left,cy-r.top);PIN3={d,cx,cy,ang};return}
- if(!G3)return;if(!G3.moved&&Math.hypot(ev.clientX-G3.sx,ev.clientY-G3.sy)>(ev.pointerType==='mouse'?4:9))G3.moved=true;if(!G3.moved)return;
+ if(!G3)return;if(!G3.moved&&Math.hypot(ev.clientX-G3.sx,ev.clientY-G3.sy)>(ev.pointerType==='mouse'?4:9)){G3.moved=true;clearTimeout(G3.lpT)}if(!G3.moved||G3.lp)return;
  const dx=ev.clientX-G3.lx,dy=ev.clientY-G3.ly;G3.lx=ev.clientX;G3.ly=ev.clientY;
  if(G3.mode==='orbit'){C3.yaw-=dx*.008;C3.pitch=clamp(C3.pitch+dy*.008,-1.2,1.5607)}else pan3(dx,dy);draw3()});
 let LT3={t:0,id:''};
 function focus3(id){const G=LAST3&&LAST3.G;if(!G)return;let p=null;if(id==='fan')p=V(G.fan.x,G.fan.y+.8,G.fan.z);else{const g=G.el[id];if(g)p=mul(add(g.a,g.b||g.a),.5)}if(p){C3.t=p;C3.d=Math.max(3,Math.min(C3.d,8));draw3()}}
-function up3(ev){PT3.delete(ev.pointerId);if(PT3.size<2)PIN3=null;if(!G3)return;const g=G3;G3=null;if(g.moved||g.btn!==0)return;const s=rel3(ev),h=pick3(s.x,s.y),now=Date.now(),dbl=now-LT3.t<380;LT3={t:now,id:h?h.id:''};
+function up3(ev){PT3.delete(ev.pointerId);if(PT3.size<2)PIN3=null;if(!G3)return;const g=G3;G3=null;clearTimeout(g.lpT);if(g.lp||g.moved||g.btn!==0)return;const s=rel3(ev),h=pick3(s.x,s.y),now=Date.now(),dbl=now-LT3.t<380&&LT3.id===(h?h.id:'');LT3={t:now,id:h?h.id:''};
  if(dbl&&h&&h.k!=='port'){focus3(h.id);return}if(dbl&&!h){cam3('fit');return}
  if(!h){selectEl('');return}if(h.k==='port')return selectEl(h.id==='fan'?'fan':h.id,h.port,1);selectEl(h.id,null,1)}
-cv3.addEventListener('pointerup',up3);cv3.addEventListener('pointercancel',ev=>{PT3.delete(ev.pointerId);PIN3=null;G3=null});
+cv3.addEventListener('pointerup',up3);cv3.addEventListener('pointercancel',ev=>{PT3.delete(ev.pointerId);PIN3=null;if(G3)clearTimeout(G3.lpT);G3=null});
 cv3.addEventListener('wheel',ev=>{ev.preventDefault();const s=rel3(ev);zoom3At(Math.exp(ev.deltaY*(ev.deltaMode?0.05:0.0012)),s.x,s.y)},{passive:false});
 function bounds3(){const G=LAST3&&LAST3.G;let lo=V(1e9,1e9,1e9),hi=V(-1e9,-1e9,-1e9);const ext=p=>{lo=V(Math.min(lo.x,p.x),Math.min(lo.y,p.y),Math.min(lo.z,p.z));hi=V(Math.max(hi.x,p.x),Math.max(hi.y,p.y),Math.max(hi.z,p.z))};
  if(G){for(const id in G.el){const g=G.el[id];ext(g.a);if(g.b)ext(g.b)}for(const p of G.ports)ext(p.p);ext(V(G.fan.x,G.fan.y,G.fan.z));ext(V(G.fan.x,G.fan.y+1.5,G.fan.z))}
@@ -2248,9 +2249,10 @@ async function delSel(){const id=U.sel;if(!id||id==='fan')return;const e=byId(id
 function addbar(){const T=U.tgt,owner=T.id==='fan'?null:byId(T.id);let side='in';try{side=sideOfPort(owner&&(owner.type==='source'&&!owner.slot||owner.type==='exh')?owner.parent:T)}catch(e){}
  const occ=!!childAt(T.id,T.port),place=T.id==='fan'?'вентилятор · '+portName('fan',T.port):code(T.id)+' · '+portName(T.id,T.port);
  let h=`<div class="target"><i></i>Вставка: <b>${esc(place)}</b>${occ?'<small>· вставка между</small>':''}</div>`;
+ if(U.multi)h+=`<button class="add on" data-a="multi" title="Закончить выбор нескольких элементов">${svgI('multi')}Готово · ${U.multi.length}</button><span class="vsep"></span>`;
  const jb=`<button class="add${U.joinFrom&&!U.joinY?' on':''}" data-a="join" title="Свести два свободных конца в тройник (развилку): сначала «+» первой ветви, затем эта кнопка, затем «+» второй ветви">${svgI('tee')}${U.joinFrom&&!U.joinY?'Нажмите второй «+»':'Свести в тройник'}</button><button class="add${U.joinFrom&&U.joinY?' on':''}" data-a="joiny" title="То же, Y-образный: обе ветви подходят под одинаковым углом">${svgI('ytee')}${U.joinFrom&&U.joinY?'Нажмите второй «+»':'Свести в Y'}</button>`;
  for(const k of['duct','slot','bend','tee','tee90','ytee','damper','fan2','source','cyclone','filter','exh']){const why=!ALLOWED[side].includes(baseT(k))?(side==='out'?'На линии выброса ставятся воздуховод, отвод, клапан, циклон, фильтр и выброс.':'Выброс ставится на линии после вентилятора: выберите вентилятор → «Выброс».'):((k==='source'||k==='exh')&&occ)?'Вход занят. Нажмите свободный красный «+» или поставьте тройник.':'';h+=`<button class="add${why?' off':''}" data-add="${k}"${why?` data-why="${esc(why)}" aria-disabled="true"`:''} title="${why?esc(why):'Добавить: '+TYPES[k]}">${svgI(k)}${TYPES[k]}</button>`;if(k==='ytee')h+=jb}
- const nodel=!U.sel||U.sel==='fan';h+=`<span class="vsep"></span><button class="add${U.multi?' on':''}" data-a="multi" title="Выбрать несколько элементов и задать им диаметр">${svgI('multi')}${U.multi?'Готово · '+U.multi.length:'Несколько'}</button><button class="add${nodel?' off':''}" data-a="del"${nodel?` data-why="${U.sel==='fan'?'Вентилятор удалить нельзя — это начало сети.':'Сначала выберите элемент на схеме.'}" aria-disabled="true"`:''} title="Удалить выбранный элемент">${svgI('trash')}Удалить</button>`;
+ const nodel=!U.sel||U.sel==='fan';h+=`<span class="vsep"></span><button class="add${nodel?' off':''}" data-a="del"${nodel?` data-why="${U.sel==='fan'?'Вентилятор удалить нельзя — это начало сети.':'Сначала выберите элемент на схеме.'}" aria-disabled="true"`:''} title="Удалить выбранный элемент">${svgI('trash')}Удалить</button>`;
  $('#addbar').innerHTML=h;$('#bUndo').disabled=!H.u.length;$('#bRedo').disabled=!H.r.length}
 // ---------- inspector ----------
 const NF=(k,v,unit,ph='',ex='')=>`<span class="u"><input type="text" data-f="${k}" value="${esc(v??'')}" placeholder="${esc(ph)}" inputmode="decimal" ${ex}>${unit?`<small>${unit}</small>`:''}</span>`;
@@ -2283,6 +2285,13 @@ function setOwnD(id,val){const e=byId(id);if(!e)return;if(S.act==='2'){if(val===
  const C=compile(),sid=C.secOf[id],a0=byId(sid);if(!a0)return;const st={lock:a0.lock,d:a0.d},p=e.parent.id==='fan'?null:byId(e.parent.id);
  if(p&&C.secOf[p.id]===sid&&!p.cut){p.cut=true;p.lock=!!st.lock;if(st.lock)p.d=st.d}
  if(e!==a0)e.cut=true;e.lock=val!=='auto';if(val!=='auto')e.d=+val}
+// удержание пальца (или кнопки мыши) на трубе, отводе, тройнике или клапане — включает выбор нескольких элементов
+const LP_MS=480;
+function longPick(id){if(!id||id==='fan'||!byId(id))return false;const C=compile();
+ if(!multiOk(id,C)){if(C.side[id]==='out'&&['duct','bend','tee','damper'].includes(byId(id).type))toast('Диаметр на выбросе задаётся у вентилятора — «Выход вентилятора».');return false}
+ try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
+ const on=!U.multi;if(on)U.multi=[];if(!U.multi.includes(id))U.multi.push(id);U.sel=id;U.pt='el';
+ if(on)toast('Выбор нескольких: нажимайте другие трубы и тройники — они добавятся. Закончить — «Готово».');renderAll();if(on){const ab=$('#addbar');if(ab)ab.scrollLeft=0}return true}
 const multiOk=(id,C)=>{const e=byId(id);return!!e&&['duct','bend','tee','damper'].includes(e.type)&&(S.act==='2'||C.side[id]==='in')};
 function multiPanel(){const C=compile(),ids=U.multi.filter(id=>byId(id)),ok=ids.filter(id=>multiOk(id,C)),skip=ids.filter(id=>!ok.includes(id)),ds=[...new Set(ok.map(id=>S.act==='2'&&+byId(id).d2>0?+byId(id).d2:C.dOf(id)))];
  let h=`<div class="ih"><span class="badge">${ids.length}</span><div><h3>Выбор нескольких</h3><p>Нажимайте трубы, отводы, тройники на схеме или 3D — они добавляются в выбор; повторное нажатие убирает</p></div></div>`;
@@ -2294,9 +2303,9 @@ function multiPanel(){const C=compile(),ids=U.multi.filter(id=>byId(id)),ok=ids.
 function dSelect(sc){return DPK('sec.d',sc.locked?sc.d:'auto',sc.dAuto,sc.locked?'⌀'+sc.d+' · вручную':'Авто · ⌀'+sc.dAuto)}
 // отдельная 2D-схема: у трубы, отвода, тройника и клапана свой диаметр — выбор меняет только этот элемент, соседние не трогает
 const own2=e=>S.act==='2'&&!!e&&['duct','bend','tee','damper'].includes(e.type);
-function dOwn2(e,sc){const own=+e.d2>0,w=e.type==='bend'?'отвода':e.type==='tee'?'тройника':e.type==='damper'?'клапана':'трубы';return`<div class="f ftop"><span>Диаметр ${esc(code(e.id))}</span>${DPK('e.d2',own?+e.d2:'auto',sc.d,own?'⌀'+e.d2:'⌀'+sc.d+' · как у соседних')}</div><p class="note">Меняет диаметр только этого ${w} — соседние элементы не меняются. 3D-модель и расчёт не меняются.</p>`}
+function dOwn2(e,sc){const own=+e.d2>0,w=e.type==='bend'?'отвода':e.type==='tee'?'тройника':e.type==='damper'?'клапана':'трубы';return`<div class="f ftop"><span>Диаметр ${esc(code(e.id))}</span>${DPK('e.d2',own?+e.d2:'auto',sc.d,own?'⌀'+e.d2:'⌀'+sc.d+' · как у соседних')}</div><p class="note">Меняет диаметр только этого ${w} — соседние элементы не меняются. 3D-модель и расчёт не меняются. Задать диаметр сразу нескольким — удерживайте палец на трубе или тройнике.</p>`}
 // 3D-модель: свой диаметр у каждого куска. Кусок становится отдельным расчётным участком (e.cut), соседние сохраняют свой диаметр; на стыке — переход.
-function dOwn3(e,sc){const w=e.type==='bend'?'отвода':e.type==='tee'?'тройника (общий патрубок)':e.type==='damper'?'клапана':'трубы';return`<div class="f ftop"><span>Диаметр ${esc(code(e.id))}</span>${DPK('eld.'+e.id,sc.locked?sc.d:'auto',sc.dAuto||sc.d,'⌀'+sc.d+(sc.locked?'':' · авто'))}</div><p class="note">Меняет диаметр только этого ${w}. Соседние куски остаются как были; если диаметры на стыке разные — там конический переход, он рисуется на 3D и входит в расчёт и спецификацию.</p>`}
+function dOwn3(e,sc){const w=e.type==='bend'?'отвода':e.type==='tee'?'тройника (общий патрубок)':e.type==='damper'?'клапана':'трубы';return`<div class="f ftop"><span>Диаметр ${esc(code(e.id))}</span>${DPK('eld.'+e.id,sc.locked?sc.d:'auto',sc.dAuto||sc.d,'⌀'+sc.d+(sc.locked?'':' · авто'))}</div><p class="note">Меняет диаметр только этого ${w}. Соседние куски остаются как были; если диаметры на стыке разные — там конический переход, он рисуется на 3D и входит в расчёт и спецификацию. Задать диаметр сразу нескольким — удерживайте палец на трубе или тройнике, затем нажимайте остальные.</p>`}
 function teePorts(e){if(!e||e.type!=='tee'||S.act==='2')return'';const C=compile();let h='';for(const[p,t]of e.yt?[['main','Диаметр входа 1'],['branch','Диаметр входа 2']]:[['main','Диаметр прохода'],['branch','Диаметр ответвления']]){const c=childAt(e.id,p),cs=c&&C.sm.get(C.secOf[c.id]);if(cs)h+=`<div class="f ftop"><span>${t}</span>${DPK('secd.'+cs.id,cs.locked?cs.d:'auto',cs.dAuto||cs.d,'⌀'+cs.d+(cs.locked?'':' · авто'))}</div>`}return h}
 function secBlock(sc,e){if(!sc)return'';const lo=sc.vLo??S.set.vmin,bad=sc.v&&(sc.v<lo-1e-9||sc.v>S.set.vmax+1e-9),o2=own2(e),d2=S.act==='2',o3=!d2&&!!e&&sc.kind==='in'&&['duct','bend','tee','damper'].includes(e.type);
  return SECh('Расчётный участок № '+secNm(sc)+(sc.kind==='out'?' · выброс':''),`<div class="metrics"><div><span>Диаметр</span><b>⌀${o2&&+e.d2>0?e.d2:sc.d}</b></div><div><span>Расход</span><b>${sc.q?fmt0(sc.q):'—'} <small>м³/ч</small></b></div><div><span>Скорость</span><b class="${bad?'bad':''}">${sc.v?fmt(sc.v,1):'—'} <small>м/с</small></b></div><div><span>Прямые трубы</span><b>${fmt(sc.len,2)} <small>м</small></b></div></div>`
@@ -2508,20 +2517,21 @@ $$('.ptabs button').forEach(b=>b.onclick=()=>{U.pt=b.dataset.pt;renderPanels()})
 const PT2=new Map();let G2=null,PIN2=null;
 svg2.addEventListener('contextmenu',e=>e.preventDefault());
 svg2.addEventListener('pointerdown',ev=>{svg2.setPointerCapture(ev.pointerId);PT2.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
- if(PT2.size===2){const[a,b]=[...PT2.values()];PIN2={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};G2=null;return}
- const tg=ev.target.closest('[data-port],[data-el]');G2={sx:ev.clientX,sy:ev.clientY,lx:ev.clientX,ly:ev.clientY,moved:false,btn:ev.button,tg,th:ev.pointerType==='mouse'?4:9,drag:tg&&tg.classList.contains('fanh')&&LAST2?{base:LAST2.L.shift,ns:LAST2.L.shift}:null}});
+ if(PT2.size===2){const[a,b]=[...PT2.values()];PIN2={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};if(G2)clearTimeout(G2.lpT);G2=null;return}
+ const tg=ev.target.closest('[data-port],[data-el]');G2={sx:ev.clientX,sy:ev.clientY,lx:ev.clientX,ly:ev.clientY,moved:false,btn:ev.button,tg,th:ev.pointerType==='mouse'?4:9,drag:tg&&tg.classList.contains('fanh')&&LAST2?{base:LAST2.L.shift,ns:LAST2.L.shift}:null};
+ const g=G2,lid=tg&&tg.dataset.el;if(lid&&ev.button===0&&!g.drag)g.lpT=setTimeout(()=>{if(G2===g&&!g.moved&&PT2.size===1&&longPick(lid))g.lp=1},LP_MS)});
 svg2.addEventListener('pointermove',ev=>{if(PT2.has(ev.pointerId))PT2.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
  if(PIN2&&PT2.size===2){const[a,b]=[...PT2.values()],d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,r=svg2.getBoundingClientRect();U.tx+=cx-PIN2.cx;U.ty+=cy-PIN2.cy;zoomAt2(d/PIN2.d,cx-r.left,cy-r.top);PIN2={d,cx,cy};return}
- if(!G2)return;if(!G2.moved&&Math.hypot(ev.clientX-G2.sx,ev.clientY-G2.sy)>G2.th)G2.moved=true;if(!G2.moved)return;
+ if(!G2)return;if(!G2.moved&&Math.hypot(ev.clientX-G2.sx,ev.clientY-G2.sy)>G2.th){G2.moved=true;clearTimeout(G2.lpT)}if(!G2.moved||G2.lp)return;
  if(G2.drag&&LAST2){const d=G2.drag,cl=(v,r)=>r[0]<=r[1]?clamp(v,r[0],r[1]):v-0,bx=d.base.x+(ev.clientX-G2.sx)/U.z,by=d.base.y+(ev.clientY-G2.sy)/U.z;
   d.ns=V(LAST2.rx[0]<=LAST2.rx[1]?cl(bx,LAST2.rx):d.base.x,LAST2.ry[0]<=LAST2.ry[1]?cl(by,LAST2.ry):d.base.y);const g=$('#netg');if(g)g.setAttribute('transform',`translate(${f2(d.ns.x)} ${f2(d.ns.y)})`);LAST2.L.shift=d.ns;svg2.classList.add('dragging');ov2();return}
  U.tx+=ev.clientX-G2.lx;U.ty+=ev.clientY-G2.ly;G2.lx=ev.clientX;G2.ly=ev.clientY;view2()});
 let LT2=0;
-function up2(ev){PT2.delete(ev.pointerId);if(PT2.size<2)PIN2=null;if(!G2)return;const g=G2;G2=null;svg2.classList.remove('dragging');
+function up2(ev){PT2.delete(ev.pointerId);if(PT2.size<2)PIN2=null;if(!G2)return;const g=G2;G2=null;clearTimeout(g.lpT);svg2.classList.remove('dragging');if(g.lp)return;
  if(g.drag&&g.moved&&LAST2){const c0=LAST2.c0,ns=g.drag.ns,o={x:Math.round((ns.x-c0.x)*2)/2,y:Math.round((ns.y-c0.y)*2)/2};mut(()=>{S.sheet.off=Math.abs(o.x)<.5&&Math.abs(o.y)<.5?null:o});if(!U.dragTip){U.dragTip=1;toast('Схема сдвинута. Вернуть в центр — «Схема по центру листа» во вкладке «Лист».')}return}
  if(g.moved||g.btn!==0)return;const t=g.tg,now=Date.now();if(!t&&now-LT2<380){LT2=0;fit2();return}LT2=now;
  if(t&&t.dataset.port){const[id,port]=t.dataset.port.split('|');selectEl(id==='fan'?'fan':id,port,1);return}if(t&&t.dataset.el){selectEl(t.dataset.el,null,1);return}if(U.sel){U.sel='';renderAll()}}
-svg2.addEventListener('pointerup',up2);svg2.addEventListener('pointercancel',ev=>{PT2.delete(ev.pointerId);PIN2=null;const d=G2&&G2.drag&&G2.moved;G2=null;svg2.classList.remove('dragging');if(d)render2()});
+svg2.addEventListener('pointerup',up2);svg2.addEventListener('pointercancel',ev=>{PT2.delete(ev.pointerId);PIN2=null;const d=G2&&G2.drag&&G2.moved;if(G2)clearTimeout(G2.lpT);G2=null;svg2.classList.remove('dragging');if(d)render2()});
 svg2.addEventListener('wheel',ev=>{ev.preventDefault();const r=svg2.getBoundingClientRect();zoomAt2(Math.exp(-ev.deltaY*(ev.deltaMode?0.05:0.0016)),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
 $('#zIn').onclick=()=>{const r=svg2.getBoundingClientRect();zoomAt2(1.3,r.width/2,r.height/2)};$('#zOut').onclick=()=>{const r=svg2.getBoundingClientRect();zoomAt2(1/1.3,r.width/2,r.height/2)};$('#zVal').onclick=fit2;$('#zFit').onclick=fit2;
 // ---------- toggle: independent 2D ----------
