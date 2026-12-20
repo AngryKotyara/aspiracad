@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.40',APP_BUILD=48;
+<script>var APP_VER='1.7.41',APP_BUILD=49;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -128,7 +128,7 @@ table.st th{font-weight:600;color:var(--mut);text-align:right;padding:4px 3px;bo
 table.st td{text-align:right;padding:3px;border-bottom:1px dashed var(--ln)}
 table.st th:first-child,table.st td:first-child{text-align:left}
 table.st select{min-height:34px;padding:2px 4px;font-size:14px}
-.dpi{display:flex;gap:6px;align-items:center;min-width:0}.dseg{display:inline-flex;flex:none;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.dseg button{border:0;background:var(--fld);color:inherit;font:inherit;font-size:14px;min-width:40px;min-height:40px;padding:0 8px;cursor:pointer}.dseg button+button{border-left:1px solid var(--ln)}.dseg button.on{background:var(--acc);color:#fff}.dpi .u{flex:1;min-width:0}.dpi .u input{min-width:0;width:100%}.dpi .dpi-a{flex:none}table.st .dpi input{width:62px}table.st .dpi .dpi-a{min-height:34px;padding:0 8px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border:1px solid var(--ln);border-radius:16px;background:var(--fld);padding:5px 10px;font-size:14px;cursor:pointer}.f.ftop{align-items:start}.f.ftop>span{padding-top:11px}.pk{position:relative;min-width:0}.pk-b{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--fld);border:1px solid var(--ln);border-radius:8px;padding:6px 10px;min-height:var(--bh);font-size:16px;text-align:left;cursor:pointer}
+.dpi{display:flex;gap:6px;align-items:center;min-width:0}.dpi .u small{flex:none}.dpi .u input{flex:1 1 60px}.dseg{display:inline-flex;flex:none;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.dseg button{border:0;background:var(--fld);color:inherit;font:inherit;font-size:14px;min-width:40px;min-height:40px;padding:0 8px;cursor:pointer}.dseg button+button{border-left:1px solid var(--ln)}.dseg button.on{background:var(--acc);color:#fff}.dpi .u{flex:1;min-width:0}.dpi .u input{min-width:0;width:100%}.dpi .dpi-a{flex:none}table.st .dpi input{width:62px}table.st .dpi .dpi-a{min-height:34px;padding:0 8px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border:1px solid var(--ln);border-radius:16px;background:var(--fld);padding:5px 10px;font-size:14px;cursor:pointer}.f.ftop{align-items:start}.f.ftop>span{padding-top:11px}.pk{position:relative;min-width:0}.pk-b{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--fld);border:1px solid var(--ln);border-radius:8px;padding:6px 10px;min-height:var(--bh);font-size:16px;text-align:left;cursor:pointer}
 .pk-ar{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.6;flex:none;transition:transform .15s}
 .pk.open .pk-b{border-color:var(--acc)}.pk.open .pk-ar{transform:rotate(-135deg) translate(-2px,0)}
 .pk-l{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px;padding:8px;background:var(--pn);border:1px solid var(--ln);border-radius:10px}.pk-l[hidden]{display:none}
