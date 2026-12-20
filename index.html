@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.41',APP_BUILD=49;
+<script>var APP_VER='1.7.42',APP_BUILD=50;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -1035,14 +1035,14 @@ function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.
  const dl={},ag={},addA=k=>{ag[k]=(ag[k]||0)+1};
  for(const e of S.els){const D=dOf(e.id);
   if(e.type==='duct')dl[D]=(dl[D]||0)+(num(e.len)||0);
-  else if(e.type==='bend'&&num(e.ang)>0.5)addA(`Отвод ${fmt(num(e.ang),0)}° ⌀${D}, R=${fmt(num(e.rd)||1.5,1)}D`);
+  else if(e.type==='bend'&&num(e.ang)>0.5)addA(`Отвод ${fmt(num(e.ang),0)}° ⌀${D}`);   // в таблице листа радиусов нет (отводы одного угла и ⌀ — одной строкой)
   else if(e.type==='tee'&&e.yt){const br=childAt(e.id,'branch'),mc=childAt(e.id,'main');addA(`Тройник Y-образный 2×${fmt(yBeta(e),1).replace(/,0$/,'')}° ⌀${D}/⌀${mc?dOf(mc.id):D}/⌀${br?dOf(br.id):D}`+(num(e.lm)>0||num(e.lb)>0?', L='+(num(e.lm)>0?fmt(num(e.lm),2):'авто')+'/'+(num(e.lb)>0?fmt(num(e.lb),2):'авто')+' м':''))}
   else if(e.type==='tee'){const br=childAt(e.id,'branch'),lm=num(e.lm)>0,lb=num(e.lb)>0;const mc=childAt(e.id,'main'),Dp=mc?dOf(mc.id):D;addA(`Тройник ${fmt(num(e.ang),0)}° ⌀${D}/⌀${br?dOf(br.id):D}`+(Dp!==D?` с переходом на ⌀${Dp}`:'')+(lm||lb?', L='+teeTxt(e):''))}   // переход на проходе — часть тройника, отдельной строкой не идёт
   else if(e.type==='damper'&&e.jn)addA((e.yt?'Тройник Y-образный (развилка) ⌀':`Тройник ${fmt0(clamp(num(e.ang)||30,10,90))}° перевёрнутый ⌀`)+D);
   else if(e.type==='damper'&&e.fan2)rows.push([e.pos||'',ext(['Вентилятор радиальный (второй, последовательно)',e.model||'','⌀'+D]),'','1','шт.']);
   else if(e.type==='damper')addA('Клапан дроссельный ⌀'+D);
   else if(e.type==='exh')addA((e.kind==='defl'?'Дефлектор ⌀':'Зонт вытяжной ⌀')+D)}
- const G3=G.g3||G;for(const e of S.els)if(e.type==='cyclone'||e.type==='filter'){const g=G3.el[e.id];if(g&&g.arcs)for(const a of g.arcs)if(a>.5)addA(`Отвод ${fmt(Math.round(a),0)}° ⌀${dOf(e.id)}, R=${fmt(1.5,1)}D`)}
+ const G3=G.g3||G;for(const e of S.els)if(e.type==='cyclone'||e.type==='filter'){const g=G3.el[e.id];if(g&&g.arcs)for(const a of g.arcs)if(a>.5)addA(`Отвод ${fmt(Math.round(a),0)}° ⌀${dOf(e.id)}`)}
  for(const s of C.secs)if(s.kind==='in'&&s.down&&s.down!=='fan'&&s.downPort!=='branch'&&!['tee','cyclone','filter'].includes((byId(s.down)||{}).type)){const dn=sm.get(C.secOf[s.down]);if(dn&&dn.d!==s.d)addA(`Переход ⌀${Math.max(s.d,dn.d)}/⌀${Math.min(s.d,dn.d)}`)}
  Object.keys(dl).map(Number).sort((a,b)=>a-b).forEach(d=>rows.push(['','Воздуховод круглый ⌀'+d,'','≈'+fmt(dl[d],1),'м']));
  Object.keys(ag).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).forEach(k=>rows.push(['',k,'',String(ag[k]),'шт.']));
