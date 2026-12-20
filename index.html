@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.37',APP_BUILD=45;
+<script>var APP_VER='1.7.38',APP_BUILD=46;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -896,11 +896,11 @@ const symRect=s=>{const b=sdef(s).bb;return rectOf([[b[0],b[1]],[b[2],b[1]],[b[0
 function xf2(s,lx,ly){const x=lx*(s.mir?-1:1),y=ly,a=(s.rot||0)*D2R,c=Math.cos(a),sn=Math.sin(a);return V(s.x+x*c-y*sn,s.y+x*sn+y*c,0)}
 function sheetWH(){const sh=S.sheet,[a,b]=FORMATS[sh.fmt]||FORMATS.A3;return sh.orient==='L'?[b,a]:[a,b]}
 // tables, title block: only in exported files (X = {spec,secT,stamp}); the working sheet keeps the whole field for the scheme
-// таблица участков: № | аспирируемое место (у участков с отсосом) | ⌀ | l | Q | v. Ширина колонки отсоса — по самой длинной надписи (28…62 мм)
+// таблица участков: № | l | ⌀ | аспирируемое место (у участков с отсосом) — и больше ничего. Ширина колонки отсоса — по самой длинной надписи (24…80 мм)
 let SECW=null;
-const secAsp=c=>{const out=[];for(const id of c.els){const e=byId(id);if(!e||e.type!=='source')continue;const w=String(e.asp||'').trim()||String(e.name||'').trim()||(e.slot?'Щелевой воздухоприёмник':'Отсос');out.push(((e.pos||code(e.id))+' ').trimStart()+w+(e.slot?' (щель)':''))}return out.join('; ')};
+const secAsp=c=>{const out=[];for(const id of c.els){const e=byId(id);if(!e||e.type!=='source')continue;out.push(String(e.asp||'').trim()||String(e.name||'').trim()||(e.slot?'Щелевой воздухоприёмник':'Отсос'))}return out.join('; ')};   // только что аспирирует
 const secLen=c=>c.len+c.els.reduce((t,id)=>{const e=byId(id);return t+(e&&e.type==='source'&&e.slot?(num(e.len)||0):0)},0);   // щелевой воздухоприёмник — тоже труба участка
-function secLayout(C){const aw=Math.min(60,Math.max(24,...C.secs.map(c=>tw(secAsp(c),2.5)*1.12+4)));const cols=[11,aw,15,12,16,13];return{cols,w:cols.reduce((t,x)=>t+x,0),aw}}
+function secLayout(C){const aw=Math.min(80,Math.max(28,...C.secs.map(c=>tw(secAsp(c),2.5)*1.12+4)));const cols=[12,14,16,aw];return{cols,w:cols.reduce((t,x)=>t+x,0),aw}}
 const secWc=c=>{const w=SECW?SECW.w:84;return c===2?2*w+2:w},secHc=(n,c)=>10+Math.ceil(n/c)*7;   // таблица участков в одну или две колонки (длинную — в две, чтобы схеме осталось место)
 // лист 2 — только спецификация: первая часть слева во всю высоту, продолжение правее, последняя часть — над штампом
 function specSheet2(rows,W,H,stamp){const top=12,botS=H-5-(stamp?55+6:8),xs=[];for(let x=W-5-185;x>=26;x-=191)xs.unshift(x);
@@ -1033,13 +1033,13 @@ function specRows(C,G){const rows=[],F=S.fan,sm=C.sm,dOf=C.dOf;const ext=(a)=>a.
  Object.keys(ag).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).forEach(k=>rows.push(['',k,'',String(ag[k]),'шт.']));
  return rows}
 function secTable(C,inter,T){const info=C.secs;if(!info.length||!T.sec)return'';const h=T.secH,x0=T.sec.x,y=T.sec.y,nc=T.secCols===2?2:1,per=Math.ceil(info.length/nc),W=secWc(nc),LY=SECW||secLayout(C),cols=LY.cols,w1=LY.w;
- const hd=['№ уч.',['Аспирируемое','место'],'⌀, мм','l, м','Q, м³/ч','v, м/с'];let s=`<g data-tb="sec">`+txt(x0+W/2,y-2,'Таблица участков сети',3.5,'text-anchor="middle"');
+ const hd=['№ уч.','l, м','⌀, мм','Аспирируемое место'];let s=`<g data-tb="sec">`+txt(x0+W/2,y-2,'Таблица участков сети',3.5,'text-anchor="middle"');
  const fit=(t,w)=>{if(tw(t,2.5)*1.12<=w)return t;let a=t;while(a.length>3&&tw(a+'…',2.5)*1.12>w)a=a.slice(0,-1);return a.trimEnd()+'…'};
  for(let q=0;q<nc;q++){const x=x0+q*(w1+2),part=info.slice(q*per,(q+1)*per);s+=`<rect x="${f2(x)}" y="${f2(y)}" width="${w1}" height="${h}" fill="#fff" stroke="#000" stroke-width="${TH}"/>`;
-  let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);const t=hd[i];if(Array.isArray(t)){if(tw(t.join(' '),2.5)*1.12<=w-2)s+=txt(cx+w/2,y+6.4,t.join(' '),2.5,'text-anchor="middle"');else{s+=txt(cx+w/2,y+4.4,t[0],2.5,'text-anchor="middle"')+txt(cx+w/2,y+8,t[1],2.5,'text-anchor="middle"')}}else s+=txt(cx+w/2,y+6.4,t,2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+w1,y+10),TH);
+  let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);const t=hd[i];if(tw(t,2.5)*1.12>w-2&&t.includes(' ')){const k=t.lastIndexOf(' ');s+=txt(cx+w/2,y+4.4,t.slice(0,k),2.5,'text-anchor="middle"')+txt(cx+w/2,y+8,t.slice(k+1),2.5,'text-anchor="middle"')}else s+=txt(cx+w/2,y+6.4,t,2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+w1,y+10),TH);
   part.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+w1,yy),TN);const ds=[...new Set(c.els.filter(id=>{const e=byId(id);return e&&e.type!=='source'&&e.type!=='cyclone'&&e.type!=='filter'}).map(id=>{const e=byId(id);return+e.d2>0?+e.d2:c.d}))],L=secLen(c),
-   v=[secNm(c),secAsp(c),ds.length?ds.join('/'):String(c.d),L>0?fmt(L,1):'—',c.q?fmt0(c.q):'—',c.v?fmt(c.v,1):'—'];let cx=x;
-   v.forEach((t,j)=>{if(j===1){if(t)s+=txt(cx+1.2,yy+4.9,fit(t,cols[j]-2.4),2.5)}else s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})})}
+   v=[secNm(c),L>0?fmt(L,1):'—',ds.length?ds.join('/'):String(c.d),secAsp(c)];let cx=x;
+   v.forEach((t,j)=>{if(j===3){if(t)s+=txt(cx+1.2,yy+4.9,fit(t,cols[j]-2.4),2.5)}else s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})})}
  return s+(inter?`<rect class="hitf" data-tb="sec" x="${f2(x0)}" y="${f2(y-6)}" width="${W}" height="${h+6}"/>`:'')+'</g>'}
 // ---------- пересечения труб без соединения (ГОСТ 21.206-2012, табл. 1, п. 5; ГОСТ 2.411-72, п. 7) ----------
 // Две линии разных элементов, которые на листе пересекаются не в стыке. Дальняя (от наблюдателя) рисуется с разрывом.
@@ -2593,7 +2593,7 @@ const DIMI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 function dimBtn(){const b=$('#bDims');if(!b)return;const h=!!S.sheet.dimTbl;if(b.dataset.h===String(h))return;b.dataset.h=String(h);b.setAttribute('aria-pressed',h?'true':'false');b.innerHTML=(h?NOI:DIMI)+`<span>${h?'Только № участков':'Размеры на схеме'}</span>`}
 $('#bSpread').onclick=()=>spreadAct();
 $('#bDims').onclick=()=>{const h=!S.sheet.dimTbl;mut(()=>{S.sheet.dimTbl=h});dimBtn();
- toast(h?'На схеме — только номера участков. ⌀, l, Q и v попадут в таблицу участков при сохранении в PDF, PNG и печати.':'Размеры снова подписаны у труб')};
+ toast(h?'На схеме — только номера участков. Длины и диаметры попадут в таблицу участков при сохранении в PDF, PNG и печати.':'Размеры снова подписаны у труб')};
 function toggles(){const fl=S.sheet.mode==='flat';dimBtn();
  $$('.btn.indep').forEach(b=>{b.setAttribute('aria-pressed',fl?'true':'false');b.innerHTML=(fl?UNLINK:LINK)+`<span>${fl?'2D отдельно от 3D':'2D = вид 3D'}</span>`})}
 $$('.btn.indep').forEach(b=>b.onclick=()=>{const fl=S.sheet.mode!=='flat',had=!!(S.act==='2'||S.alt);mut(()=>{S.sheet.mode=fl?'flat':'proj'});
