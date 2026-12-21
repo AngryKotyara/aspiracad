@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.45',APP_BUILD=53;
+<script>var APP_VER='1.7.46',APP_BUILD=54;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -1265,9 +1265,9 @@ function doc2(inter,X){const C=compile(),flat=S.sheet.mode==='flat',sh=S.sheet,[
   const cs=C.secOf;for(const gp of G3.ports||[]){if(!(gp.id==='fan'?gp.port==='out':cs[gp.id]==='out'))continue;const lp=L.ports.find(x=>x.id===gp.id&&x.port===gp.port);if(lp)tops.push({y:gp.p.y,p:lp.p,cap:.8})}
   for(const o of tops){const hv=Math.round(o.y*1000);if(outV.has(hv))continue;outV.add(hv);const cands=[];for(const sd of[1,-1])for(const ex of[4,7,10]){const T=V(o.p.x+sd*(o.cap+ex),o.p.y);cands.push({T,sds:[sd],ext:[V(o.p.x+sd*(o.cap+.6),o.p.y),V(T.x+sd*1.8,T.y)]})}net+=mark(cands,eStr(o.y))}}}
  // обозначение системы над схемой (ГОСТ 21.602 п. 6.2.9: сокращённое — над схемой, полное — в основной надписи)
- if(sh.showTtl!==false&&S.els.length){const fp=String(S.fan.pos||'').trim(),ttl=String(sh.sys||'').trim()||(/^[А-ЯЁA-Z]{1,3}\d+$/.test(fp)?fp:'ПУ1');let x0=1e9,x1=-1e9,y0=1e9;
+ if(sh.showTtl!==false&&S.els.length){const ttl=String(sh.sys||'').trim()||curDocName()||String(S.fan.pos||'').trim()||'ПУ1',th=ttl.length>32?3.5:5;let x0=1e9,x1=-1e9,y0=1e9;   // над схемой — название файла (документа); своё обозначение — в «Лист → Обозначения»
   for(const o of OBS){if(o.fix)continue;x0=Math.min(x0,o.x0);x1=Math.max(x1,o.x1);y0=Math.min(y0,o.y0)}for(const q of SEGS){x0=Math.min(x0,q.a.x,q.b.x);x1=Math.max(x1,q.a.x,q.b.x);y0=Math.min(y0,q.a.y,q.b.y)}
-  if(x0<x1){const cx=(x0+x1)/2,y=Math.max(y0-3,12-sy);net+=`<g class="systtl">${txt(cx,y,ttl,5,'text-anchor="middle"')}</g>`}}
+  if(x0<x1){const cx=(x0+x1)/2,y=Math.max(y0-3,12-sy);net+=`<g class="systtl">${txt(cx,y,ttl,th,'text-anchor="middle"')}</g>`}}
  // стыки элементов: одна черточка поперёк трубы на каждом стыке — каждая труба, отвод, тройник отделены (по просьбе пользователя)
  if(sh.secTick!==false){const seen=[];let fg='';for(const e of S.els){if(e.parent.id==='fan')continue;
    const r=L.el[e.id],g=G.el[e.id];if(!r||!r.pts||!r.pts[0]||!g)continue;const j=r.pts[0],l1=r.pts.length>1?len(sub(r.pts[1],j)):0;
@@ -1294,7 +1294,10 @@ const svg2=$('#svg2'),gW=$('#w'),gDoc=$('#doc'),gOv=$('#ov');
 function view2(){gW.setAttribute('transform',`matrix(${U.z} 0 0 ${U.z} ${U.tx} ${U.ty})`);$('#zVal').textContent=Math.round(U.z/(96/25.4)*100)+'%';ov2()}
 function fit2(){const r=svg2.getBoundingClientRect();if(!r.width||!r.height)return;const[W,H]=sheetWH(),px=r.width<600?8:20,pt=58,pb=58;U.z=Math.min((r.width-px*2)/W,(r.height-pt-pb)/H);U.tx=(r.width-W*U.z)/2;U.ty=pt+(r.height-pt-pb-H*U.z)/2;view2()}
 function zoomAt2(f,sx,sy){const z=clamp(U.z*f,.3,80);f=z/U.z;U.tx=sx-(sx-U.tx)*f;U.ty=sy-(sy-U.ty)*f;U.z=z;view2()}
-function render2(){gDoc.innerHTML=doc2(true);ov2();dimBtn();spreadDot()}
+// название текущего документа (вкладки) — пишется над схемой
+function curDocName(){try{const d=DOCS.list.find(x=>x.id===DOCS.cur);return d?docLabel(d):''}catch(e){return''}}
+let TTL_DOC;
+function render2(){TTL_DOC=curDocName();gDoc.innerHTML=doc2(true);ov2();dimBtn();spreadDot()}
 function tgtPos2(){const T=U.tgt,L=LAST2&&LAST2.L;if(!L)return null;const op=L.ports.find(p=>p.id===T.id&&p.port===T.port);if(op)return{p:op.p,open:true};
  const c=childAt(T.id,T.port);if(c&&L.el[c.id])return{p:L.el[c.id].pts[0],open:false};if(T.id==='fan')return{p:T.port==='out'?L.fanOut:L.fanIn,open:false};return null}
 function ov2(){if(!LAST2)return;const L=LAST2.L,z=U.z,sh=L.shift,r=(matchMedia('(pointer:coarse)').matches?14:11)/z;let s=`<g transform="translate(${sh.x} ${sh.y})">`;
@@ -2523,7 +2526,7 @@ function sheetTab(){const sh=S.sheet,st=sh.stamp,CK=(k,v,l)=>`<label class="chk"
   +(!(+sh.scale)&&N&&!SCALES.includes(N)?`<p class="note">1:${N} — масштаб, при котором схема занимает всё поле листа; в ряду ГОСТ 2.302 его нет. Нужен строго по ГОСТ — выберите «Авто по ГОСТ».</p>`:'')
   +FL('Оборудование',SLF('sh.eqm',sh.eqm||'scale',[['scale','В масштабе — по паспортным габаритам'],['sym','Условными знаками, без масштаба']]))
   +`<p class="note">«По листу» — схема самая крупная, какая помещается: таблицы и штамп встают туда, где схема оставляет пусто. «Авто по ГОСТ» — только масштабы ГОСТ 2.302-68 (для схем ГОСТ 21.602-2016 рекомендует 1:50, 1:100, 1:200). Длины труб — в масштабе; фронтальная изометрия и диметрия — по ГОСТ 2.317 (по глубине 1,0 и 0,5). ${(sh.eqm||'scale')==='sym'?'Оборудование — условными знаками без масштаба (ГОСТ 21.602, п. 6.2.2).':'Вентилятор и циклоны — упрощённым контуром в масштабе схемы по паспортным габаритам (ГОСТ 21.602, п. 6.2.2 допускает упрощённые контуры); оборудование без паспортных размеров — условным знаком.'}</p>`)
-  +SECh('Обозначения',FL('Обозначение системы',TF('sh.sys',sh.sys,(/^[А-ЯЁA-Z]{1,3}\d+$/.test(String(S.fan.pos||'').trim())?String(S.fan.pos).trim():'ПУ1'),'maxlength="12"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Обозначение пишется над схемой, полное название — в основной надписи. Пусто — берётся позиция вентилятора.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Обозначение системы над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.elevOn',sh.elevOn===true,'Отметки уровней осей воздуховодов (+12,790)')+CK('sh.xGap',sh.xGap!==false,'Разрыв дальней трубы на пересечениях (ГОСТ 21.206)')+`<p class="note">Пересечение труб без соединения показывается разрывом той, что дальше от глаза: на «2D = вид 3D» — по глубине модели, на отдельной схеме — у трубы меньшего диаметра. Убрать пересечения на отдельной схеме — кнопка «Раздвинуть».</p>`)
+  +SECh('Обозначения',FL('Название над схемой',TF('sh.sys',sh.sys,curDocName()||'название файла','maxlength="16"'))+`<p class="note">По ГОСТ 21.602 (табл. 1) аспирация обозначается ПУ — система пылеудаления (В — вытяжная, П — приточная; буква «А» там закреплена за отопительными агрегатами). Пусто — над схемой пишется название файла (как на вкладке); можно вписать своё, например ПУ1. Полное название — в основной надписи.</p>`+CK('sh.showTtl',sh.showTtl!==false,'Название над схемой')+FL('Размеры у труб',SLF('sh.lbl',sh.lbl||'shelf',[['shelf','На полке линии-выноски (ГОСТ 21.602 п. 4.9)'],['along','Вдоль трубы']]))+CK('sh.elevOn',sh.elevOn===true,'Отметки уровней осей воздуховодов (+12,790)')+CK('sh.xGap',sh.xGap!==false,'Разрыв дальней трубы на пересечениях (ГОСТ 21.206)')+`<p class="note">Пересечение труб без соединения показывается разрывом той, что дальше от глаза: на «2D = вид 3D» — по глубине модели, на отдельной схеме — у трубы меньшего диаметра. Убрать пересечения на отдельной схеме — кнопка «Раздвинуть».</p>`)
   +SECh('Длинные трубы',CK('sh.brk',sh.brk!==false,'Рисовать длинные трубы короче')+(sh.brk!==false?FL('Сокращать трубы длиннее',NF('sh.brkL',sh.brkL,'м',brkAuto()?'авто · '+fmt(brkAuto(),1):'авто')):'')+`<p class="note">Труба длиннее этой длины рисуется короче (не больше двух таких длин), с линией обрыва посередине; подпись l — настоящая длина. Так короткие отводы, тройники и клапаны на листе крупнее. 3D-модель и расчёт не меняются.</p>`)
   +SECh('Подписи',CK('sh.showD',sh.showD,'Диаметры ⌀')+CK('sh.showL',sh.showL,'Длины труб l')+CK('sh.dimTbl',sh.dimTbl,'Только номера участков — размеры в таблицу')+`<div class="row"><button class="btn" data-a="spread">Раздвинуть схему</button></div><p class="note">Если трубы пересекаются или знаки отсосов налезают на трубы, «Раздвинуть» повернёт ответвления и отводы на другую сторону (дальше всё отражается зеркально) и удлинит трубы на листе там, где тесно (схема станет отдельной от 3D). 3D-модель и расчёт не меняются; всё отменяется одним «Отменить». Вручную: Элемент → «Сторона на схеме», «Длина на схеме».</p>`+CK('sh.showSec',sh.showSec||sh.dimTbl,'Номера участков')+CK('sh.showQ',sh.showQ,'Расходы Q, м³/ч')+CK('sh.showAng',sh.showAng,'Углы отводов')+CK('sh.showModel',sh.showModel,'Марки оборудования у позиций')+CK('sh.showNames',sh.showNames,'Названия отсосов под знаком')+CK('sh.flowArr',sh.flowArr===true,'Стрелки движения воздуха на трубах')+CK('sh.secTick',sh.secTick!==false,'Черточка на каждом стыке элементов')+CK('u.grid',U.grid,'Сетка на экране')+CK('u.lblD',U.lblD,'Подписи участков в 3D'))
   +SECh('Положение схемы',`<p class="note">Перетащите вентилятор на схеме — вся сеть сдвинется по листу (схема не выходит за рамку).</p><div class="row"><button class="btn" data-a="center2"${sh.off&&(sh.off.x||sh.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
@@ -2737,7 +2740,8 @@ function renderDocBar(){const bar=$('#docBar');if(!bar)return;const one=DOCS.lis
   return`<div class="dt${d.id===DOCS.cur?' on':''}" role="tab" aria-selected="${d.id===DOCS.cur}"><button class="dn" data-doc="${d.id}" title="${esc(tip)}"><span class="dl">${esc(L)}</span>${d.dirty?'<i class="dot" aria-hidden="true">•</i>':''}${sub?`<small>${esc(sub)}</small>`:''}</button>`
   +(one?'':`<button class="dx" data-docx="${d.id}" aria-label="Закрыть ${esc(L)}" title="Закрыть">×</button>`)+'</div>'}).join('')
   +'<button class="dadd" id="docAdd" aria-label="Новый документ" title="Новый документ">+</button>';
- const on=bar.querySelector('.dt.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+ const on=bar.querySelector('.dt.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'});
+ if(TTL_DOC!==undefined&&TTL_DOC!==curDocName())render2()}   // документ переименован — обновить название над схемой
 function docStash(){DMEM[DOCS.cur]={u:H.u,r:H.r,sel:U.sel,tgt:U.tgt,netSel:U.netSel}}
 function docLoad(id){DOCS.cur=id;LS=docKey(id);saveDocs();let j=null;try{j=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
  S=j&&Array.isArray(j.els)&&j.fan?j:blankState();const m=DMEM[id]||{};H.u=m.u||[];H.r=m.r||[];U.netSel=m.netSel||{};afterLoad();
@@ -3061,7 +3065,7 @@ $('#updX').onclick=()=>{if(OTA.man)otaCfgSet({skip:OTA.man.build});hideBar()};
  OTA.st=otaState(null);paintSet();
  const c=otaCfg();if(otaCan()&&c.auto&&navigator.onLine!==false&&Date.now()-c.last>30*60e3)setTimeout(()=>otaCheck(true),3500)})();
 // read-only handle for automated checks (state, UI state, history); nothing in the app uses it
-window.__AC={S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2,L3:()=>LAST3,R3:()=>R3,C3:()=>C3,LX:()=>LASTX,SHN:()=>SHN,childAt:(a,b)=>childAt(a,b),portsOf:id=>portsOf(id),BK:()=>LASTBK,LB:()=>LASTLBL,secWc:c=>secWc(c),specRs:T=>specRs(T),svgToCanvas:(...a)=>svgToCanvas(...a),canvasesPdf:(...a)=>canvasesPdf(...a)};
+window.__AC={DOCS:()=>DOCS,S:()=>S,U:()=>U,H:()=>H,byId:id=>byId(id),SYM2:()=>SYM2,SYM3:()=>SYM3,L2:()=>LAST2,L3:()=>LAST3,R3:()=>R3,C3:()=>C3,LX:()=>LASTX,SHN:()=>SHN,childAt:(a,b)=>childAt(a,b),portsOf:id=>portsOf(id),BK:()=>LASTBK,LB:()=>LASTLBL,secWc:c=>secWc(c),specRs:T=>specRs(T),svgToCanvas:(...a)=>svgToCanvas(...a),canvasesPdf:(...a)=>canvasesPdf(...a)};
 
 }
 </script>
