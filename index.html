@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.47',APP_BUILD=55;
+<script>var APP_VER='1.7.48',APP_BUILD=56;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -958,12 +958,24 @@ function projF(flat){if(flat)return p=>V(p.x,p.y);const pr=S.sheet.proj,c=Math.S
 function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(q.x*k+d.x,-q.y*k+d.y)},dir2=t=>{const a=pj(V()),b=pj(t),v=V(b.x-a.x,-(b.y-a.y));const l=len(v);return l<1e-6?null:mul(v,1/l)};
  const L={el:{},sym:[],ports:[],P,dir2,bb:[1e9,1e9,-1e9,-1e9]},grow=p=>{L.bb[0]=Math.min(L.bb[0],p.x);L.bb[1]=Math.min(L.bb[1],p.y);L.bb[2]=Math.max(L.bb[2],p.x);L.bb[3]=Math.max(L.bb[3],p.y)};
  const addSym=(s)=>{L.sym.push(s);const r=symRect(s);grow(V(r.x0,r.y0));grow(V(r.x1,r.y1));grow(add(V(s.x,s.y),V(20,-20)));grow(add(V(s.x,s.y),V(-20,-20)));if(s.type==='source')grow(add(V(s.x,s.y),V(0,9)))};
- const din=dir2(G.fanInDir)||V(-1,0),qi=P(G.fanInP,V()),ho=dir2(G.fanOutDir||V(0,1,0))||V(0,-1),rot=((Math.round(Math.atan2(ho.x,-ho.y)*R2D*10)/10)%360+360)%360,ra=-rot*D2R,dlx=din.x*Math.cos(ra)-din.y*Math.sin(ra);
+ const din=dir2(G.fanInDir)||V(-1,0),qi=P(G.fanInP,V()),ho=dir2(G.fanOutDir||V(0,1,0))||V(0,-1),AX4=[V(0,-1),V(1,0),V(-1,0),V(0,1)],
+  // вентилятор на листе стоит строго прямо: патрубок — вверх, вниз, влево или вправо. Из двух близких сторон (труба по диагонали) берём ту,
+  // что не ложится на трубу всасывания и не противоположна следующему повороту
+  nextW=(o,pt)=>{let e=childAt(o,pt),n=0;while(e&&n++<400){if(e.type==='bend'){const g=G.el[e.id];return g&&g.tOut?dir2(g.tOut):null}if(e.type!=='duct'&&e.type!=='damper')return null;e=childAt(e.id,'in')}return null},
+  snapAx=(h,inl,w)=>{let best=null,bs=-1e9;for(const c of AX4){const q=dot(c,h);if(q<.3)continue;const sc=q-(q<.999&&inl&&dot(c,inl)>.7?10:0)-(q<.999&&w&&dot(c,w)<-.7?5:0)-(q<.999&&w&&dot(c,w)>.95?.5:0)+(c.y<-.5?.02:0);if(sc>bs){bs=sc;best=c}}return best||V(0,-1)},
+  hs=snapAx(ho,din,nextW('fan','out')),ovOut=dot(hs,ho)>.9999?null:hs,rot=((Math.round(Math.atan2(hs.x,-hs.y)*R2D)%360)+360)%360,ra=-rot*D2R,dlx=din.x*Math.cos(ra)-din.y*Math.sin(ra);
  const fd=symDef2('fan',null,k),fs={type:'fan',id:'fan',mir:dlx>.3,rot,x:0,y:0,def:fd===SYM2.fan?null:fd};const ctr=sub(qi,mul(din,fd.ring??FAN_RING));fs.x=ctr.x;fs.y=ctr.y;addSym(fs);L.fanIn=qi;
  const so=xf2(fs,...fd.ports[1]),dOut=sub(so,P(G.fanOutP,V()));L.fanOut=so;
- const walk=(owner,port,d,depth)=>{if(depth>400)return;const e=childAt(owner,port);
-  if(!e){const gp=G.ports.find(x=>x.id===owner&&x.port===port);if(gp){const p2=P(gp.p,d);L.ports.push({id:owner,port,p:p2,t:dir2(gp.t),jn:gp.jn});grow(p2)}return}
-  const g=G.el[e.id];if(!g)return;const r={id:e.id,type:e.type};L.el[e.id]=r;r.pts=(g.pts||[]).map(p=>P(p,d));r.pts.forEach(grow);
+ // ov — направление на листе для прямого куска сразу за патрубком (до первого отвода): труба выходит строго по оси патрубка
+ const walk=(owner,port,d,depth,ov)=>{if(depth>400)return;const e=childAt(owner,port);
+  if(!e){const gp=G.ports.find(x=>x.id===owner&&x.port===port);if(gp){const p2=P(gp.p,d);L.ports.push({id:owner,port,p:p2,t:ov||dir2(gp.t),jn:gp.jn});grow(p2)}return}
+  const g=G.el[e.id];if(!g)return;const r={id:e.id,type:e.type};L.el[e.id]=r;r.pts=(g.pts||[]).map(p=>P(p,d));
+  if(ov&&r.pts.length>1){const A=r.pts[0],B=r.pts[r.pts.length-1],u0=len(sub(B,A))>1e-6?norm(sub(B,A)):ov;
+   if(e.type==='bend'){const w=(g.tOut&&dir2(g.tOut))||ov,h=len(sub(B,A))*.62,M=add(A,mul(ov,h)),E=add(M,mul(w,h)),q=[];for(let i=0;i<=16;i++){const t=i/16;q.push(add(add(mul(A,(1-t)*(1-t)),mul(M,2*t*(1-t))),mul(E,t*t)))}
+    r.pts=q;q.forEach(grow);walk(e.id,'in',sub(E,P(g.b,V())),depth+1);return}
+   if(e.type==='exh'||e.type==='source'&&!e.slot)r.pts=r.pts.map(p=>add(A,mul(ov,dot(sub(p,A),u0))));
+   if(e.type==='duct'||e.type==='damper'&&!e.fan2&&!e.jn){r.pts=r.pts.map(p=>add(A,mul(ov,dot(sub(p,A),u0))));r.pts.forEach(grow);if(g.brk)r.brk=1;walk(e.id,'in',sub(r.pts[r.pts.length-1],P(g.b,V())),depth+1,ov);return}}
+  r.pts.forEach(grow);
   if(g.se)r.se=P(g.se,d);if(g.jp)r.jp=P(g.jp,d);if(g.brk)r.brk=1;
   if(e.type==='tee'){r.br=[P(g.yt?g.join:g.a,d),P(g.bend,d)];r.br.forEach(grow);walk(e.id,'main',d,depth+1);walk(e.id,'branch',d,depth+1);return}
   if(e.type==='source'&&e.slot){const a=r.pts[0],b=r.pts[r.pts.length-1],u=len(sub(a,b))>.05?norm(sub(a,b)):dir2(mul(g.t,-1))||V(0,-1),rot=Math.round(Math.atan2(u.x,-u.y)*R2D*10)/10,s={type:'slot',id:e.id,e,rot,mir:false,x:b.x,y:b.y};
@@ -976,10 +988,11 @@ function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(
    const i2=xf2(s,...sp[0]);walk(e.id,'in',sub(i2,P(g.b,V())),depth+1);return}
   // второй вентилятор: тот же знак, что у главного. По умолчанию труба от ПУ1 входит сбоку — в кольцо всасывания, как у главного, патрубок — выхлоп
   // (сеть дальше идёт от патрубка). «В патрубок» (e.f2o) — наоборот: к ПУ1 идёт патрубок, сеть дальше — от кольца.
-  if(e.type==='damper'&&e.fan2){const u=dir2(g.t)||V(1,0),df=symDef2('fan2',e,k),A=r.pts[0],o2=!!e.f2o,ring=df.ring??FAN_RING,ch=childAt(e.id,'in');let rot,mir;
+  if(e.type==='damper'&&e.fan2){const u=dir2(g.t)||V(1,0),df=symDef2('fan2',e,k),A=r.pts[0],o2=!!e.f2o,ring=df.ring??FAN_RING,ch=childAt(e.id,'in');let rot,mir,ov2=null;
    if(o2){rot=Math.atan2(-u.x,u.y);mir=!!e.mir2}
-   else{if(ch){rot=Math.atan2(u.x,-u.y);mir=!!e.mir2}   // сеть продолжается: патрубок смотрит по ходу трубы — выход прямой, без отвода
-    else{const am=u.x<-1e-6;mir=am!==!!e.mir2;rot=mir?Math.atan2(-u.y,-u.x):Math.atan2(u.y,u.x)}}   // ось входа — по трубе; патрубок вверх по листу, «Зеркально» — в другую сторону
+   else{let c;if(ch){c=snapAx(u,mul(u,-1),nextW(e.id,'in'));mir=!!e.mir2;if(dot(c,u)<.9999)ov2=c}   // сеть продолжается: патрубок смотрит по ходу трубы — выход прямой, без отвода
+    else{const am=u.x<-1e-6;mir=am!==!!e.mir2;const r0=mir?Math.atan2(-u.y,-u.x):Math.atan2(u.y,u.x);c=snapAx(V(Math.sin(r0),-Math.cos(r0)),mul(u,-1),null)}
+    rot=Math.atan2(c.x,-c.y)}   // ось входа — по трубе; патрубок вверх по листу, «Зеркально» — в другую сторону
    const s={type:'fan2',id:e.id,e,rot:Math.round(rot*R2D*10)/10,mir,x:0,y:0,def:df===SYM2.fan2?null:df},o=xf2(s,...(o2?df.ports[1]:df.ports[0]));s.x=A.x-o.x;s.y=A.y-o.y;
    const C=V(s.x,s.y),sp=df.ports[1],S0=xf2(s,...sp),sd=norm(sub(xf2(s,sp[0],sp[1]-1),S0));let I,pts;
    if(o2){I=add(C,mul(u,ring));pts=[A,I]}                       // сеть дальше — от кольца всасывания, по оси трубы
@@ -988,9 +1001,9 @@ function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(
    const w=.8*Math.max(Math.abs(df.bb[0]),Math.abs(df.bb[2])),bx={x0:C.x-w,x1:C.x+w,y0:C.y+ring,y1:C.y+df.bb[3]},
     hit=(a,b)=>{let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;for(const[pp,q]of[[-dx,a.x-bx.x0],[dx,bx.x1-a.x],[-dy,a.y-bx.y0],[dy,bx.y1-a.y]]){if(Math.abs(pp)<1e-12){if(q<0)return false}else{const t=q/pp;if(pp<0){if(t>t1)return false;if(t>t0)t0=t}else{if(t<t0)return false;if(t<t1)t1=t}}}return t1-t0>1e-6};
    s.noBase=bx.y1<=bx.y0||sd.y>.5||hit(sub(A,mul(u,25)),sub(A,mul(u,.3)))||(ch&&hit(add(I,mul(u,.3)),add(I,mul(u,25))))||(pts.length>2&&hit(pts[1],pts[2]));
-   addSym(s);r.sym=s;r.pts=pts;walk(e.id,'in',sub(I,P(g.b,V())),depth+1);return}
+   addSym(s);r.sym=s;r.pts=pts;walk(e.id,'in',sub(I,P(g.b,V())),depth+1,ov2);return}
   walk(e.id,'in',d,depth+1);if(e.type==='damper'&&e.jn&&!e.yt&&!jLive(e))walk(e.id,'branch',d,depth+1)};   // перевёрнутый тройник: ветвь от патрубка
- walk('fan','in',V(),0);walk('fan','out',dOut,0);return L}
+ walk('fan','in',V(),0);walk('fan','out',dOut,0,ovOut);return L}
 function fit2k(C,G,z){const zw=z.x1-z.x0,zh=z.y1-z.y0,fits=k=>{const L=layout2(C,G,k);return L.bb[2]-L.bb[0]<=zw&&L.bb[3]-L.bb[1]<=zh};
  let lo=.2,hi=400;if(!fits(lo))return lo;for(let i=0;i<30;i++){const m=Math.sqrt(lo*hi);if(fits(m))lo=m;else hi=m}return lo}
 // auto: the largest scale of ГОСТ 2.302 that fits, starting from the scheme scales of ГОСТ 21.602 (1:50, 1:100, 1:200)
