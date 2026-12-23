@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.50',APP_BUILD=58;
+<script>var APP_VER='1.7.51',APP_BUILD=59;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -1001,7 +1001,10 @@ function sheetWH(){const sh=S.sheet,[a,b]=FORMATS[sh.fmt]||FORMATS.A3;return sh.
 let SECW=null;
 const secAsp=c=>{const out=[];for(const id of c.els){const e=byId(id);if(!e||e.type!=='source')continue;out.push(String(e.asp||'').trim()||String(e.name||'').trim()||(e.slot?'Щелевой воздухоприёмник':'Отсос'))}return out.join('; ')};   // только что аспирирует
 const secLen=c=>c.len+c.els.reduce((t,id)=>{const e=byId(id);return t+(e&&e.type==='source'&&e.slot?(num(e.len)||0):0)},0);   // щелевой воздухоприёмник — тоже труба участка
-function secLayout(C){const aw=Math.min(80,Math.max(28,...C.secs.map(c=>tw(secAsp(c),2.5)*1.12+4)));const cols=[12,14,S.els.some(e=>e.sq)?32:16,aw];return{cols,w:cols.reduce((t,x)=>t+x,0),aw}}
+// сечения участка в таблице: «250/280/355»; ширина графы — по самой длинной записи (не больше 40 мм, длиннее — в две строки)
+const secDs=(c,C)=>{const a=[...new Set(c.els.filter(id=>{const e=byId(id);return e&&!e.trn&&e.type!=='source'&&e.type!=='cyclone'&&e.type!=='filter'}).map(id=>{const e=byId(id),q=rcOf(e,C);return q?rcTx(q):+e.d2>0?+e.d2:c.d}))];return a.length?a.join('/'):String(c.d)};
+const secCw=(lo,hi,ts)=>Math.min(hi,Math.max(lo,...ts.map(t=>Math.ceil(tw(t,2.5)*1.12+3))));
+function secLayout(C){const aw=Math.min(80,Math.max(28,...C.secs.map(c=>tw(secAsp(c),2.5)*1.12+4)));const cols=[secCw(12,24,C.secs.map(c=>String(secNm(c)))),secCw(14,24,C.secs.map(c=>fmt(secLen(c),1))),secCw(S.els.some(e=>e.sq)?32:16,40,C.secs.map(c=>secDs(c,C))),aw];return{cols,w:cols.reduce((t,x)=>t+x,0),aw}}
 const secWc=c=>{const w=SECW?SECW.w:84;return c===2?2*w+2:w},secHc=(n,c)=>10+Math.ceil(n/c)*7;   // таблица участков в одну или две колонки (длинную — в две, чтобы схеме осталось место)
 // лист 2 — только спецификация: первая часть слева во всю высоту, продолжение правее, последняя часть — над штампом
 function specSheet2(rows,W,H,stamp){const top=12,botS=H-5-(stamp?55+6:8),xs=[];for(let x=W-5-185;x>=26;x-=191)xs.unshift(x);
@@ -1169,9 +1172,11 @@ function secTable(C,inter,T){const info=C.secs;if(!info.length||!T.sec)return'';
  const fit=(t,w)=>{if(tw(t,2.5)*1.12<=w)return t;let a=t;while(a.length>3&&tw(a+'…',2.5)*1.12>w)a=a.slice(0,-1);return a.trimEnd()+'…'};
  for(let q=0;q<nc;q++){const x=x0+q*(w1+2),part=info.slice(q*per,(q+1)*per);s+=`<rect x="${f2(x)}" y="${f2(y)}" width="${w1}" height="${h}" fill="#fff" stroke="#000" stroke-width="${TH}"/>`;
   let cx=x;cols.forEach((w,i)=>{if(i)s+=ln(V(cx,y),V(cx,y+h),TH);const t=hd[i];if(tw(t,2.5)*1.12>w-2&&t.includes(' ')){const k=t.lastIndexOf(' ');s+=txt(cx+w/2,y+4.4,t.slice(0,k),2.5,'text-anchor="middle"')+txt(cx+w/2,y+8,t.slice(k+1),2.5,'text-anchor="middle"')}else s+=txt(cx+w/2,y+6.4,t,2.5,'text-anchor="middle"');cx+=w});s+=ln(V(x,y+10),V(x+w1,y+10),TH);
-  part.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+w1,yy),TN);const ds=[...new Set(c.els.filter(id=>{const e=byId(id);return e&&!e.trn&&e.type!=='source'&&e.type!=='cyclone'&&e.type!=='filter'}).map(id=>{const e=byId(id);const q=rcOf(e,C);return q?rcTx(q):+e.d2>0?+e.d2:c.d}))],L=secLen(c),
-   v=[secNm(c),L>0?fmt(L,1):'—',ds.length?ds.join('/'):String(c.d),secAsp(c)];let cx=x;
-   v.forEach((t,j)=>{if(j===3){if(t)s+=txt(cx+1.2,yy+4.9,fit(t,cols[j]-2.4),2.5)}else s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');cx+=cols[j]})})}
+  part.forEach((c,i)=>{const yy=y+10+i*7;if(i)s+=ln(V(x,yy),V(x+w1,yy),TN);const L=secLen(c),
+   v=[secNm(c),L>0?fmt(L,1):'—',secDs(c,C),secAsp(c)];let cx=x;
+   v.forEach((t,j)=>{if(j===3){if(t)s+=txt(cx+1.2,yy+4.9,fit(t,cols[j]-2.4),2.5)}else if(tw(t,2.5)*1.12<=cols[j]-2)s+=txt(cx+cols[j]/2,yy+4.9,t,2.5,'text-anchor="middle"');
+    else{const q=t.split('/');let k=1,bd=1e9;for(let m=1;m<q.length;m++){const z=Math.max(q.slice(0,m).join('/').length+1,q.slice(m).join('/').length);if(z<bd){bd=z;k=m}}const ls=q.length>1?[q.slice(0,k).join('/')+'/',q.slice(k).join('/')]:[t],f=Math.min(2.2,2.2*(cols[j]-2)/Math.max(...ls.map(x=>tw(x,2.2)*1.12)));ls.forEach((x,n)=>{s+=txt(cx+cols[j]/2,yy+(ls.length>1?3+n*2.9:4.9),x,f,'text-anchor="middle"')})}
+    cx+=cols[j]})})}
  return s+(inter?`<rect class="hitf" data-tb="sec" x="${f2(x0)}" y="${f2(y-6)}" width="${W}" height="${h+6}"/>`:'')+'</g>'}
 // ---------- пересечения труб без соединения (ГОСТ 21.206-2012, табл. 1, п. 5; ГОСТ 2.411-72, п. 7) ----------
 // Две линии разных элементов, которые на листе пересекаются не в стыке. Дальняя (от наблюдателя) рисуется с разрывом.
