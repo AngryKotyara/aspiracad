@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.49',APP_BUILD=57;
+<script>var APP_VER='1.7.50',APP_BUILD=58;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -57,7 +57,7 @@ button{cursor:pointer}
 .menu .pop .btn{justify-content:flex-start;width:100%;border-color:transparent;white-space:normal;text-align:left;height:auto}
 .menu .pop{max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px);overflow-y:auto}
 .addbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--pn2);border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
-.adds{min-width:0}.rcbar[hidden]{display:none}.rcbar{border-left:3px solid var(--acc)}.addbar::-webkit-scrollbar{display:none}.addbar>*{flex:none}
+.adds{min-width:0}.addbar[hidden],.agr[hidden]{display:none}.addbar.sub{border-left:3px solid var(--acc)}.agr{display:contents}.add.g.on{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}.addbar::-webkit-scrollbar{display:none}.addbar>*{flex:none}
 .target{display:flex;align-items:center;gap:7px;padding:0 12px;min-height:44px;border-radius:10px;background:var(--pn);border:1px solid var(--ln);font-size:13px;white-space:nowrap}
 .target i{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--acc2)}
 .target b{font-weight:600}.target small{margin-left:2px;color:var(--mut)}
@@ -307,7 +307,7 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
    <button class="btn" data-m="copy32">2D-схема = копия 3D-модели</button><button class="btn" data-m="csv">Ведомость координат (CSV)</button><button class="btn" data-m="demo">Открыть пример</button>
   </div></div>
 </header>
-<div class="adds"><div class="addbar" id="addbar"></div><div class="addbar rcbar" id="rcbar" hidden aria-label="Прямоугольные элементы"></div></div>
+<div class="adds" id="addbar"><div class="addbar" id="addMain"></div><div class="addbar sub" id="addSub" hidden></div></div>
 <main class="wk">
  <section class="stage" id="stage">
   <div id="v2" class="view">
@@ -940,10 +940,6 @@ function rcPanel(e,sc){const C=compile();if(isTrn(e)){const[p,q]=trnEnds(e,C),fr
  if(!isRc(e))return'';const s=rcDim(e,C),v=sc&&sc.q?sc.q/3600/rcF(s):0,lo=sc?sc.vLo??S.set.vmin:0,bad=v&&(v<lo-1e-9||v>S.set.vmax+1e-9);
  return SECh('Сечение '+rcTx(s)+' мм',FL('Ширина А',NF('e.wa',e.wa??'','мм','авто '+fmt0(s.a)))+FL('Высота Б',NF('e.wb',e.wb??'','мм','авто '+fmt0(s.b)))+KVh('Круглая труба той же площади','⌀'+fmt0(rcDe(s)))+(v?KVh('Скорость',fmt(v,1)+' м/с'):'')
   +(bad?`<div class="warn">Скорость вне ${fmt0(lo)}–${fmt0(S.set.vmax)} м/с. ${v<lo?'Уменьшите':'Увеличьте'} сечение.</div>`:'')+`<p class="note">Пустые поля — как у соседнего прямоугольного куска; у первого сторона равна диаметру участка.</p>`)}
-// ---- выпадающая строка под верхним меню: не поверх схемы, а отдельной строкой ----
-const RCK=['rduct','rbend','rtee','trn'];
-function rcToggle(){U.rcO=!U.rcO;try{localStorage.setItem('aspcad.rc',U.rcO?'1':'')}catch(e){}addbar()}
-function rcBar(side){const el=$('#rcbar');if(!el)return;el.hidden=!U.rcO;if(!U.rcO)return;el.innerHTML=RCK.map(k=>{const why=ALLOWED[side].includes(baseT(k))?'':'На линии выброса тройник не ставится.';return`<button class="add${why?' off':''}" data-add="${k}"${why?` data-why="${esc(why)}" aria-disabled="true"`:''} title="${why?esc(why):'Добавить: '+TYPES[k]}">${svgI(k)}${TYPES[k]}</button>`}).join('')}
 
 // ================= 2D sheet: projection of the network (ГОСТ 2.317 / 21.602) =================
 // radial fan: spiral casing, the wheel turns counter-clockwise (arrow), the casing widens toward the tangential outlet (up, right side);
@@ -2462,14 +2458,23 @@ async function delSel(){const id=U.sel;if(!id||id==='fan')return;const e=byId(id
  if(e.type==='tee'){const br=childAt(id,'branch'),n=br?upstream(br.id).size:0;if(n&&!await ask('Удалить тройник и ответвление?',`Будут удалены элементы ответвления: ${n}. Прямой ход сохранится. Отменить можно кнопкой «Отменить».`,[{t:'Отмена',v:0},{t:'Удалить',v:1,pri:1}]))return}
  mut(()=>{const r=deleteElement(id);U.sel=r.target.id==='fan'?'':r.target.id;U.tgt=r.target});toast('Элемент удалён. Вернуть — «Отменить».')}
 // ---------- toolbar ----------
-function addbar(){if(U.rcO===undefined){U.rcO=false;try{U.rcO=localStorage.getItem('aspcad.rc')==='1'}catch(e){}}const T=U.tgt,owner=T.id==='fan'?null:byId(T.id);let side='in';try{side=sideOfPort(owner&&(owner.type==='source'&&!owner.slot||owner.type==='exh')?owner.parent:T)}catch(e){}
- const occ=!!childAt(T.id,T.port),place=T.id==='fan'?'вентилятор · '+portName('fan',T.port):code(T.id)+' · '+portName(T.id,T.port);
- let h=`<div class="target"><i></i>Вставка: <b>${esc(place)}</b>${occ?'<small>· вставка между</small>':''}</div>`;
+// Палитра: группы в верхней строке, элементы открытой группы — отдельной строкой под ней (не поверх схемы). Открыта одна группа; повторное нажатие сворачивает.
+const PAL=[['duct','Воздуховоды','duct',['duct','slot']],['','','',['bend']],['tee','Тройники','tee',['tee','tee90','ytee','join','joiny']],['vent','Вентиляция','rcb',['rduct','rbend','rtee','trn']],['src','Отсос, выброс','source',['source','exh']],['eq','Оборудование','cyclone',['damper','fan2','cyclone','filter']]];
+const PNAME={slot:'Воздуховод щелевой'},pName=k=>PNAME[k]||TYPES[k];
+function palOpen(g){U.grp=U.grp===g?'':g;try{localStorage.setItem('aspcad.grp',U.grp)}catch(e){}addbar()}
+function addbar(){if(U.grp===undefined){U.grp='duct';try{const v=localStorage.getItem('aspcad.grp');if(v!=null)U.grp=v}catch(e){}}
+ const T=U.tgt,owner=T.id==='fan'?null:byId(T.id);let side='in';try{side=sideOfPort(owner&&(owner.type==='source'&&!owner.slot||owner.type==='exh')?owner.parent:T)}catch(e){}
+ const occ=!!childAt(T.id,T.port),place=T.id==='fan'?'вентилятор · '+portName('fan',T.port):code(T.id)+' · '+portName(T.id,T.port),open=U.joinFrom?'tee':U.grp;
+ const btn=k=>{if(k==='join'||k==='joiny'){const y=k==='joiny',on=U.joinFrom&&!!U.joinY===y;return`<button class="add${on?' on':''}" data-a="${k}" title="${y?'То же, Y-образный: обе ветви подходят под одинаковым углом':'Свести два свободных конца в тройник (развилку): сначала «+» первой ветви, затем эта кнопка, затем «+» второй ветви'}">${svgI(y?'ytee':'tee')}${on?'Нажмите второй «+»':y?'Свести в Y':'Свести в тройник'}</button>`}
+  const why=!ALLOWED[side].includes(baseT(k))?(side==='out'?'На линии выброса ставятся воздуховод, отвод, клапан, циклон, фильтр и выброс.':'Выброс ставится на линии после вентилятора: выберите вентилятор → «Выброс».'):((k==='source'||k==='exh')&&occ)?'Вход занят. Нажмите свободный красный «+» или поставьте тройник.':'';
+  return`<button class="add${why?' off':''}" data-add="${k}"${why?` data-why="${esc(why)}" aria-disabled="true"`:''} title="${why?esc(why):'Добавить: '+pName(k)}">${svgI(k)}${pName(k)}</button>`};
+ let h=`<div class="target"><i></i>Вставка: <b>${esc(place)}</b>${occ?'<small>· вставка между</small>':''}</div>`,sub='';
  if(U.multi)h+=`<button class="add on" data-a="multi" title="Закончить выбор нескольких элементов">${svgI('multi')}Готово · ${U.multi.length}</button><span class="vsep"></span>`;
- const jb=`<button class="add${U.joinFrom&&!U.joinY?' on':''}" data-a="join" title="Свести два свободных конца в тройник (развилку): сначала «+» первой ветви, затем эта кнопка, затем «+» второй ветви">${svgI('tee')}${U.joinFrom&&!U.joinY?'Нажмите второй «+»':'Свести в тройник'}</button><button class="add${U.joinFrom&&U.joinY?' on':''}" data-a="joiny" title="То же, Y-образный: обе ветви подходят под одинаковым углом">${svgI('ytee')}${U.joinFrom&&U.joinY?'Нажмите второй «+»':'Свести в Y'}</button>`;
- for(const k of['duct','slot','bend','tee','tee90','ytee','damper','fan2','source','cyclone','filter','exh']){const why=!ALLOWED[side].includes(baseT(k))?(side==='out'?'На линии выброса ставятся воздуховод, отвод, клапан, циклон, фильтр и выброс.':'Выброс ставится на линии после вентилятора: выберите вентилятор → «Выброс».'):((k==='source'||k==='exh')&&occ)?'Вход занят. Нажмите свободный красный «+» или поставьте тройник.':'';h+=`<button class="add${why?' off':''}" data-add="${k}"${why?` data-why="${esc(why)}" aria-disabled="true"`:''} title="${why?esc(why):'Добавить: '+TYPES[k]}">${svgI(k)}${TYPES[k]}</button>`;if(k==='bend')h+=`<button class="add${U.rcO?' on':''}" data-a="rcbar" aria-expanded="${!!U.rcO}" title="Прямоугольные воздуховоды, угловые отводы, тройники 90° и переходники">${svgI('rcb')}Прямоугольные ${U.rcO?'▴':'▾'}</button>`;if(k==='ytee')h+=jb}
+ for(const[g,nm,ic,ks]of PAL){if(!g){h+=ks.map(btn).join('');continue}const on=open===g;
+  h+=`<button class="add g${on?' on':''}" data-a="grp" data-v="${g}" aria-expanded="${on}" title="${esc(nm+': '+ks.map(k=>TYPES[k]?pName(k):k==='join'?'Свести в тройник':'Свести в Y').join(', '))}">${svgI(ic)}<span>${nm} ${on?'▴':'▾'}</span></button>`;
+  sub+=`<div class="agr" data-g="${g}"${on?'':' hidden'} role="group" aria-label="${nm}">${ks.map(btn).join('')}</div>`}
  const nodel=!U.sel||U.sel==='fan';h+=`<span class="vsep"></span><button class="add${nodel?' off':''}" data-a="del"${nodel?` data-why="${U.sel==='fan'?'Вентилятор удалить нельзя — это начало сети.':'Сначала выберите элемент на схеме.'}" aria-disabled="true"`:''} title="Удалить выбранный элемент">${svgI('trash')}Удалить</button>`;
- $('#addbar').innerHTML=h;rcBar(side);$('#bUndo').disabled=!H.u.length;$('#bRedo').disabled=!H.r.length}
+ $('#addMain').innerHTML=h;const s=$('#addSub'),was=s.dataset.g;s.innerHTML=sub;s.hidden=!open;s.dataset.g=open||'';if(was!==s.dataset.g)s.scrollLeft=0;$('#bUndo').disabled=!H.u.length;$('#bRedo').disabled=!H.r.length}
 // ---------- inspector ----------
 const NF=(k,v,unit,ph='',ex='')=>`<span class="u"><input type="text" data-f="${k}" value="${esc(v??'')}" placeholder="${esc(ph)}" inputmode="decimal" ${ex}>${unit?`<small>${unit}</small>`:''}</span>`;
 const TF=(k,v,ph='',ex='')=>`<input type="text" data-f="${k}" value="${esc(v??'')}" placeholder="${esc(ph)}" ${ex}>`;
@@ -2513,7 +2518,7 @@ function longPick(id){if(!id||id==='fan'||!byId(id))return false;const C=compile
  if(!multiOk(id,C)){if(C.side[id]==='out'&&['duct','bend','tee','damper'].includes(byId(id).type))toast('Диаметр на выбросе задаётся у вентилятора — «Выход вентилятора».');return false}
  try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
  const on=!U.multi;if(on)U.multi=[];if(!U.multi.includes(id))U.multi.push(id);U.sel=id;U.pt='el';
- if(on)toast('Выбор нескольких: нажимайте другие трубы и тройники — они добавятся. Закончить — «Готово».');renderAll();if(on){const ab=$('#addbar');if(ab)ab.scrollLeft=0}return true}
+ if(on)toast('Выбор нескольких: нажимайте другие трубы и тройники — они добавятся. Закончить — «Готово».');renderAll();if(on){const ab=$('#addMain');if(ab)ab.scrollLeft=0}return true}
 const multiOk=(id,C)=>{const e=byId(id);return!!e&&['duct','bend','tee','damper'].includes(e.type)&&(S.act==='2'||C.side[id]==='in')};
 function multiPanel(){const C=compile(),ids=U.multi.filter(id=>byId(id)),ok=ids.filter(id=>multiOk(id,C)),skip=ids.filter(id=>!ok.includes(id)),ds=[...new Set(ok.map(id=>S.act==='2'&&+byId(id).d2>0?+byId(id).d2:C.dOf(id)))];
  let h=`<div class="ih"><span class="badge">${ids.length}</span><div><h3>Выбор нескольких</h3><p>Нажимайте трубы, отводы, тройники на схеме или 3D — они добавляются в выбор; повторное нажатие убирает</p></div></div>`;
@@ -2720,7 +2725,7 @@ const FAN_LIM={q:[1e6,'Расход — не больше 1 000 000 м³/ч.'],p
 const txtLim=(val,key)=>{const t=String(val).trim().replace(/\s+/g,' ');const m=key==='pos'||key==='tpos'?16:120;if(t.length>m)throw Error(`Не длиннее ${m} символов.`);return t};
 // opening of a hood: «300×400» or «⌀350», every size from 20 to 5000 мм
 const holeOk=t=>{const s=String(t).replace(/,/g,'.').trim();let m=s.match(/^(\d+(?:\.\d+)?)\s*[x×хX*]\s*(\d+(?:\.\d+)?)\s*(мм)?$/i);if(m)return +m[1]>=20&&+m[1]<=5000&&+m[2]>=20&&+m[2]<=5000;m=s.match(/^[⌀øØ∅Ф]?\s*(\d+(?:\.\d+)?)\s*(мм)?$/i);return!!m&&+m[1]>=20&&+m[1]<=5000};
-function act(a,v){const id=U.sel,e=byId(id);if(a==='rcbar')return rcToggle();
+function act(a,v){const id=U.sel,e=byId(id);if(a==='grp')return palOpen(v);
  if(a==='jatt2'){const e=byId(U.sel);if(e&&e.jn){U.joinTo=U.joinTo===e.id?null:e.id;if(U.joinTo)toast('Теперь нажмите красный «+» на конце второй ветви.');renderAll()}return}
  if(a==='dmode'){U.dc=v==='c';try{localStorage.setItem('aspcad.dc',U.dc?'1':'')}catch(e){}renderPanels();toast(U.dc?'Вводите длину окружности трубы, мм (замер рулеткой) — диаметр посчитается: окружность / π.':'Вводите диаметр, мм.');return}
  if(a==='jbr'){const id=U.sel;if(id&&byId(id)&&byId(id).jn){U.tgt={id,port:'branch'};U.joinTo=null;toast('Вставка — от патрубка. Нажмите «Воздуховод», «Отвод» или другой элемент вверху.');renderAll()}return}
@@ -2736,7 +2741,7 @@ function act(a,v){const id=U.sel,e=byId(id);if(a==='rcbar')return rcToggle();
  if(a==='dmreset'){mut(()=>{const o=v==='fan'?S.fan:e;if(o)for(const k of Object.keys(o))if(k.startsWith('dm_'))delete o[k]});toast('Габариты — по таблице базы');return}
  if(a==='autoall'){mut(()=>{S.els.forEach(x=>{delete x.lock});S.fan.lockOut=false});toast('Диаметры всех участков подбираются автоматически');return}
  if(!e)return;U.mirN=0;U.folKeep=0;mut(()=>{if(a==='lenstep'){e.len=Math.max(0,Math.round(((num(e.len)||0)+(+v))*100)/100)}else if(a==='s2'){U.mirN=mirrorFollow(e.id,()=>{e.s2=+v})}else if(a==='reset2'){delete e.s2;delete e.a2}else if(a==='m2')e.m2=v;else if(a==='mir2'){if(v==='1')e.mir2=1;else delete e.mir2}else if(a==='f2o'){if(v==='1')e.f2o=1;else delete e.f2o}else if(a==='sdir')e.sdir=v;else if(a==='ang'){U.mirN=keepFollow(e.id,()=>{e.ang=+v;if(e.plane==='abs')e.plane='vertical'})}else if(a==='tang'){U.mirN=keepFollow(e.id,()=>{e.ang=+v})}else if(a==='yt'){if(+v)e.yt=1;else delete e.yt}else if(a==='flip'){if((+v===1)!==!!e.jn)flipTee(e.id)}else if(a==='jatt'){}else if(a==='jdet'){delete e.link}else if(a==='rd')e.rd=+v;else if(a==='rm'){const Dmm=compile().dOf(e.id)||0,th=clamp(num(e.ang)||0,0,180)*D2R;if(v==='len'){if(pvN(e.lo)==null&&pvN(e.li)==null&&Dmm>0&&th>1e-3){const R=(num(e.rd)||1.5)*Dmm;e.lo=Math.round((R+Dmm/2)*th);e.li=Math.round((R-Dmm/2)*th)}e.rm='len'}else{const r=bendRD(e,Dmm);e.rd=Math.round(r*100)/100;delete e.rm}}else if(a==='sense'){const ed=()=>{e.sense=+v;if(e.type==='bend'&&(e.plane==='abs'||e.plane==='world-up'||e.plane==='world-down'))e.plane='vertical';if(e.type==='tee')e.bdir='';if(e.type==='bend'&&!num(e.ang))e.ang=90};U.mirN=e.type==='tee'||e.type==='bend'?mirrorFollow(e.id,ed):(ed(),0)}});mirToast()}
-for(const bar of['#addbar','#rcbar'])$(bar).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;if(b.dataset.why){toast(b.dataset.why);return}if(b.dataset.add)addEl(b.dataset.add);else if(b.dataset.a)act(b.dataset.a)});
+$('#addbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;if(b.dataset.why){toast(b.dataset.why);return}if(b.dataset.add)addEl(b.dataset.add);else if(b.dataset.a)act(b.dataset.a,b.dataset.v)});
 $('#pBody').addEventListener('change',ev=>{const el=ev.target.closest('[data-f]');if(el)applyF(el.dataset.f,el)});
 $('#pBody').addEventListener('click',ev=>{const pb=ev.target.closest('.pk-b');if(pb){pkToggle(pb.parentNode);return}const pv=ev.target.closest('[data-pkv]');if(pv){const k=pv.dataset.pk||pv.closest('.pk').dataset.pk;pkToggle(null);applyF(k,{type:'pick',value:pv.dataset.pkv});return}
  const b=ev.target.closest('button[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
