@@ -1,15 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.53",
- "build": 61,
+ "version": "1.7.54",
+ "build": 62,
  "date": "2026-12-24",
- "file": "app/aspiracad-61.html",
- "size": 572495,
- "sha256": "dab676d6b759925f49348c45c4bcc2ccb199febd0a41c82c6c4442b4e5778674",
+ "file": "app/aspiracad-62.html",
+ "size": 575465,
+ "sha256": "ec8285db4c9d243284c43168cee458719879deb0d7b256fdfc6be107b8de2538",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Вентилятор: выхлоп вбок теперь рисуется на листе вправо или влево, сторону можно выбрать — «Выхлоп на листе».",
-  "В списке «Корпус: выхлоп» видно, куда смотрит выхлоп."
+  "Отводы на линии выхлопа рисуются без искажений: 90° на листе — это 90°, как на магистрали."
  ]
 }
