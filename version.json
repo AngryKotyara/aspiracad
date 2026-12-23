@@ -1,14 +1,15 @@
 {
  "name": "АспираCAD",
- "version": "1.7.52",
- "build": 60,
- "date": "2026-12-23",
- "file": "app/aspiracad-60.html",
- "size": 570422,
- "sha256": "25c73746b27969dd5424ec0b1bee050055de3b667cfc799cea0b1affdd1a5feb",
+ "version": "1.7.53",
+ "build": 61,
+ "date": "2026-12-24",
+ "file": "app/aspiracad-61.html",
+ "size": 572495,
+ "sha256": "dab676d6b759925f49348c45c4bcc2ccb199febd0a41c82c6c4442b4e5778674",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Новый логотип АспираCAD — циклон — в шапке приложения."
+  "Вентилятор: выхлоп вбок теперь рисуется на листе вправо или влево, сторону можно выбрать — «Выхлоп на листе».",
+  "В списке «Корпус: выхлоп» видно, куда смотрит выхлоп."
  ]
 }

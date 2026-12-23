@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.52',APP_BUILD=60;
+<script>var APP_VER='1.7.53',APP_BUILD=61;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -863,7 +863,7 @@ function keepFollow(xId,edit){const C=compile(),flat=S.sheet.mode==='flat'&&S.ac
 function fanTurnTo(T){if(!T)return null;const F=S.fan;
  if(S.act==='2'){for(const k in H2)if(dot(H2[k],T)>.9995)return{ho2:k};return null}
  const r0=F.roll;let r=null;for(const a of[0,180,90,270]){F.roll=a;if(dot(geometry(compile()).fanOutDir,T)>.9995){r={roll:a};break}}F.roll=r0;return r}
-function fanSetTurn(p){const F=S.fan;if(p.ho2){F.ho2=p.ho2;return}F.roll=p.roll;const d=geometry(compile()).fanOutDir,ai=dirVec(F.dir);F.ho2=Math.abs(d.y)>.5?(d.y>0?'+y':'-y'):Math.abs(d.x)>=Math.abs(d.z)?(d.x>0?'+x':'-x'):(ai.x>0?'-x':'+x')}
+function fanSetTurn(p){const F=S.fan;if(p.ho2){F.ho2=p.ho2;return}F.roll=p.roll;delete F.so2;const d=geometry(compile()).fanOutDir,ai=dirVec(F.dir);F.ho2=Math.abs(d.y)>.5?(d.y>0?'+y':'-y'):Math.abs(d.x)>=Math.abs(d.z)?(d.x>0?'+x':'-x'):(ai.x>0?'-x':'+x')}
 // отвод стоит вплотную к патрубку и его можно заменить поворотом корпуса?
 function fanBendTurn(){const b=childAt('fan','out');if(!b||b.type!=='bend')return null;const C=compile(),g=(S.act==='2'?geometryFlat(C):geometry(C)).el[b.id];const p=g&&fanTurnTo(g.tOut);return p&&{id:b.id,...p}}
 function fanStraight(){const p=fanBendTurn();if(!p)return null;keepFollow('fan',()=>{deleteElement(p.id);fanSetTurn(p)});return p.id}
@@ -1031,16 +1031,20 @@ function projF(flat){if(flat)return p=>V(p.x,p.y);const pr=S.sheet.proj,c=Math.S
  if(pr==='top')return p=>V(p.x,-p.z);if(pr==='front')return p=>V(p.x,p.y);
  if(pr==='riso'){const cc=Math.cos(Math.PI/6);return p=>{const d=-p.z;return V((p.x+d)*cc,p.y+(d-p.x)*.5)}}   // прямоугольная изометрия (ГОСТ 2.317), приведённые коэффициенты 1
  return p=>{const d=-p.z;return V(p.x+d*c*kd,p.y+d*c*kd)}}
+const AXK=c=>c.x>.5?'+x':c.x<-.5?'-x':c.y<0?'+y':'-y',AXN={'+x':'→ вправо','-x':'← влево','+y':'↑ вверх','-y':'↓ вниз'};
 function layout2(C,G,k){const pj=projF(G.flat),P=(p,d)=>{const q=pj(p);return V(q.x*k+d.x,-q.y*k+d.y)},dir2=t=>{const a=pj(V()),b=pj(t),v=V(b.x-a.x,-(b.y-a.y));const l=len(v);return l<1e-6?null:mul(v,1/l)};
- const L={el:{},sym:[],ports:[],P,dir2,bb:[1e9,1e9,-1e9,-1e9]},grow=p=>{L.bb[0]=Math.min(L.bb[0],p.x);L.bb[1]=Math.min(L.bb[1],p.y);L.bb[2]=Math.max(L.bb[2],p.x);L.bb[3]=Math.max(L.bb[3],p.y)};
+ const L={el:{},sym:[],ports:[],P,dir2,fsd:null,bb:[1e9,1e9,-1e9,-1e9]},grow=p=>{L.bb[0]=Math.min(L.bb[0],p.x);L.bb[1]=Math.min(L.bb[1],p.y);L.bb[2]=Math.max(L.bb[2],p.x);L.bb[3]=Math.max(L.bb[3],p.y)};
  const addSym=(s)=>{L.sym.push(s);const r=symRect(s);grow(V(r.x0,r.y0));grow(V(r.x1,r.y1));grow(add(V(s.x,s.y),V(20,-20)));grow(add(V(s.x,s.y),V(-20,-20)));if(s.type==='source')grow(add(V(s.x,s.y),V(0,9)))};
  const din=dir2(G.fanInDir)||V(-1,0),qi=P(G.fanInP,V()),ho=dir2(G.fanOutDir||V(0,1,0))||V(0,-1),AX4=[V(0,-1),V(1,0),V(-1,0),V(0,1)],
   // вентилятор на листе стоит строго прямо: патрубок — вверх, вниз, влево или вправо. Из двух близких сторон (труба по диагонали) берём ту,
   // что не ложится на трубу всасывания и не противоположна следующему повороту
   nextW=(o,pt)=>{let e=childAt(o,pt),n=0;while(e&&n++<400){if(e.type==='bend'){const g=G.el[e.id];return g&&g.tOut?dir2(g.tOut):null}if(e.type!=='duct'&&e.type!=='damper')return null;e=childAt(e.id,'in')}return null},
-  snapAx=(h,inl,w)=>{let best=null,bs=-1e9;for(const c of AX4){const q=dot(c,h);if(q<.3)continue;const sc=q-(q<.999&&inl&&dot(c,inl)>.7?10:0)-(q<.999&&w&&dot(c,w)<-.7?5:0)-(q<.999&&w&&dot(c,w)>.95?.5:0)+(c.y<-.5?.02:0);if(sc>bs){bs=sc;best=c}}return best||V(0,-1)},
-  hs=snapAx(ho,din,nextW('fan','out')),ovOut=dot(hs,ho)>.9999?null:hs,rot=((Math.round(Math.atan2(hs.x,-hs.y)*R2D)%360)+360)%360,ra=-rot*D2R,dlx=din.x*Math.cos(ra)-din.y*Math.sin(ra);
- const fd=symDef2('fan',null,k),fs={type:'fan',id:'fan',mir:dlx>.3,rot,x:0,y:0,def:fd===SYM2.fan?null:fd};const ctr=sub(qi,mul(din,fd.ring??FAN_RING));fs.x=ctr.x;fs.y=ctr.y;addSym(fs);L.fanIn=qi;
+  snapAx=(h,inl,w,hz)=>{let best=null,bs=-1e9;for(const c of AX4){const q=dot(c,h);if(q<.3)continue;const sc=q-(q<.999&&inl&&dot(c,inl)>.7?10:0)-(q<.999&&w&&dot(c,w)<-.7?5:0)-(q<.999&&w&&dot(c,w)>.95?.5:0)+(hz?(Math.abs(c.x)>.5?.6:0):c.y<-.5?.02:0);if(sc>bs){bs=sc;best=c}}return best||V(0,-1)},
+  // выхлоп вбок (в модели горизонтальный): на листе сначала пробуем вправо или влево, а не вверх или вниз — иначе он неотличим от «вверх» и «вниз».
+  // Сторону можно задать вручную (fan.so2): любую, кроме стороны всасывания и разворота назад на следующем отводе
+  hz=!G.flat&&!!G.fanOutDir&&Math.abs(G.fanOutDir.y)<.5,nw=nextW('fan','out'),h0=hz&&!dir2(G.fanOutDir)?(Math.abs(din.x)>.5?V(-Math.sign(din.x),0):V(1,0)):ho,hAuto=snapAx(h0,din,nw,hz),
+  hOpts=hz?AX4.filter(c=>dot(c,din)<.7&&!(nw&&dot(c,nw)<-.7)):[],hSet=hOpts.find(c=>AXK(c)===S.fan.so2),hs=hSet||hAuto,ovOut=dot(hs,ho)>.9999?null:hs,rot=((Math.round(Math.atan2(hs.x,-hs.y)*R2D)%360)+360)%360,ra=-rot*D2R,dlx=din.x*Math.cos(ra)-din.y*Math.sin(ra);
+ const fd=symDef2('fan',null,k),fs={type:'fan',id:'fan',mir:dlx>.3,rot,x:0,y:0,def:fd===SYM2.fan?null:fd};const ctr=sub(qi,mul(din,fd.ring??FAN_RING));fs.x=ctr.x;fs.y=ctr.y;addSym(fs);L.fanIn=qi;L.fsd={hz,auto:AXK(hAuto),cur:AXK(hs),set:!!hSet,opts:hOpts.map(AXK)};
  const so=xf2(fs,...fd.ports[1]),dOut=sub(so,P(G.fanOutP,V()));L.fanOut=so;
  // ov — направление на листе для прямого куска сразу за патрубком (до первого отвода): труба выходит строго по оси патрубка
  const walk=(owner,port,d,depth,ov)=>{if(depth>400)return;const e=childAt(owner,port);
@@ -2555,6 +2559,11 @@ function bendRadHTML(e,C){const Dmm=C.dOf(e.id)||0,th=clamp(num(e.ang)||0,0,180)
  return h}
 function mirToast(){const n=U.mirN||0,k=U.folKeep;U.mirN=0;U.folKeep=0;if(!(n>0))return;const w=n%10===1&&n%100!==11?'элемент':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'элемента':'элементов';
  toast(k?'Следующие элементы сохранили своё направление в пространстве (подстроено '+n+' '+w+')':'Всё, что за элементом, отражено вместе с ним (изменено '+n+' '+w+')')}
+// куда смотрит выхлоп в модели при этом положении корпуса
+function rollName(r){const F=S.fan,r0=F.roll;F.roll=r;try{return dirName(geometry(compile()).fanOutDir)}finally{F.roll=r0}}
+// сторона выхлопа на листе: только для выхлопа вбок в режиме «2D = вид 3D»; меняет рисунок, не модель
+function fanSheetSide(C){if(S.sheet.mode==='flat')return'';const d=layout2(C,geometry(C),10).fsd;if(!d||!d.hz)return'';
+ return FL('Выхлоп на листе',SLF('fan.so2',d.set?d.cur:'',[['','авто: '+AXN[d.auto]],...d.opts.map(k=>[k,AXN[k]])]))+'<p class="note">Меняется только рисунок на листе. В модели выхлоп всегда поперёк вала, поэтому '+(S.fan.dir[1]==='x'?'вправо или влево он встанет при всасывании «вглубь» или «к себе».':'вглубь или к себе он встанет при всасывании слева или справа.')+'</p>'}
 function inspector(){if(U.multi)return multiPanel();const C=compile(),G=geometry(C),id=U.sel;
  if(!id){const op=openPorts().filter(p=>sideOfPort(p)==='in');
   return`<div class="ih"><span class="badge">АС</span><div><h3>Начало построения</h3><p>От вентилятора к отсосам</p></div></div>`
@@ -2564,7 +2573,7 @@ function inspector(){if(U.multi)return multiPanel();const C=compile(),G=geometry
  if(id==='fan'){const F=S.fan,g=G.fan,sc=C.sm.get('out');
   return`<div class="ih"><span class="badge">${esc(F.pos||'ПУ1')}</span><div><h3>Вентилятор</h3><p>Корень сети · общий выход</p></div></div>`
   +FL('Позиция',TF('fan.pos',F.pos))+FL('Марка',TF('fan.model',F.model,'ВЦП 7-40 №5','list="dl-fan"'))+FL('Из базы',fanSelect('fan.cat',F.cat||''))+`<div class="row"><button class="btn" data-a="gocalc">Подобрать по расчёту сети</button></div>`+FL('Расход Q',NF('fan.q',F.q,'м³/ч',C.total?fmt0(C.total)+' авто':''))+FL('Давление P',NF('fan.p',F.p,'Па'))+FL('Мощность N',NF('fan.n',F.n,'кВт'))+FL('Частота n',NF('fan.rpm',F.rpm,'об/мин'))
-  +SECh('Положение агрегата',FL('Всасывание',SLF('fan.dir',F.dir,[['-x','← влево'],['+x','→ вправо'],['-z','↗ вглубь'],['+z','↙ к себе']]))+FL('Корпус: выхлоп',SLF('fan.roll',String(+F.roll||0),[['0','↑ вверх (обычно)'],['180','↓ вниз — через пол'],['90','вбок — корпус повёрнут по вращению колеса'],['270','вбок — корпус повёрнут против вращения']]))+(()=>{const so=outElbow(G);return so?`<p class="note">Первый отвод за выходом (${code(so.id)}, через ${fmt(so.L,2)} м) поворачивает ${SEF_N[so.pos]} — положение ${so.pos} по AMCA 201.${so.pos==='A'?' Это лучший вариант.':' Меньше всего потерь, когда отвод поворачивает по вращению колеса (положение A).'} Добавка — в расчёте, на линии выброса.</p>`:''})()+(fanBelow(F)>.005?`<div class="warn">Повёрнутый корпус ниже основания на ${fmt0(fanBelow(F)*1000)} мм. Поставьте вентилятор на раму выше: поднимите «Отметку низа» на эту величину и задайте её. Вход и сеть сдвинутся вместе с вентилятором.</div>`:F.roll?`<p class="note">Поворачивается только корпус — улитка с входом и выхлопом. Рама, опора и двигатель остаются на месте.</p>`:'')+FL('X',NF('fan.x',F.x,'м'))+FL('Отметка низа',NF('fan.y',F.y,'м'))+FL('Z',NF('fan.z',F.z,'м'))+KVh('Вход',pt3(eqPort3(g,0)))+KVh('Выход',pt3(eqPort3(g,1))))+fanDimSec(F)
+  +SECh('Положение агрегата',FL('Всасывание',SLF('fan.dir',F.dir,[['-x','← влево'],['+x','→ вправо'],['-z','↗ вглубь'],['+z','↙ к себе']]))+FL('Корпус: выхлоп',SLF('fan.roll',String(+F.roll||0),[['0','↑ вверх (обычно)'],['180','↓ вниз — через пол'],['90',rollName(90)+' — по вращению колеса'],['270',rollName(270)+' — против вращения']]))+fanSheetSide(C)+(()=>{const so=outElbow(G);return so?`<p class="note">Первый отвод за выходом (${code(so.id)}, через ${fmt(so.L,2)} м) поворачивает ${SEF_N[so.pos]} — положение ${so.pos} по AMCA 201.${so.pos==='A'?' Это лучший вариант.':' Меньше всего потерь, когда отвод поворачивает по вращению колеса (положение A).'} Добавка — в расчёте, на линии выброса.</p>`:''})()+(fanBelow(F)>.005?`<div class="warn">Повёрнутый корпус ниже основания на ${fmt0(fanBelow(F)*1000)} мм. Поставьте вентилятор на раму выше: поднимите «Отметку низа» на эту величину и задайте её. Вход и сеть сдвинутся вместе с вентилятором.</div>`:F.roll?`<p class="note">Поворачивается только корпус — улитка с входом и выхлопом. Рама, опора и двигатель остаются на месте.</p>`:'')+FL('X',NF('fan.x',F.x,'м'))+FL('Отметка низа',NF('fan.y',F.y,'м'))+FL('Z',NF('fan.z',F.z,'м'))+KVh('Вход',pt3(eqPort3(g,0)))+KVh('Выход',pt3(eqPort3(g,1))))+fanDimSec(F)
   +(S.sheet.mode==='flat'?SECh('Только на 2D-схеме',FL('Всасывание',SLF('fan.h2',F.h2||'',[['','как в 3D'],['-x','← влево'],['+x','→ вправо'],['+y','↑ вверх'],['-y','↓ вниз']]))+FL('Выброс',SLF('fan.ho2',F.ho2||'+y',[['+y','↑ вверх'],['-x','← влево'],['+x','→ вправо'],['-y','↓ вниз']]))):'')+SECh('Продолжить построение',`<div class="row"><button class="btn${U.tgt.id==='fan'&&U.tgt.port==='in'?' pri':''}" data-a="port" data-v="in">Всасывание</button><button class="btn${U.tgt.id==='fan'&&U.tgt.port==='out'?' pri':''}" data-a="port" data-v="out">Выброс</button></div>`)
   +SECh('На листе 2D',`<p class="note">Перетащите вентилятор на 2D-схеме — вся сеть сдвинется по листу.</p><div class="row"><button class="btn" data-a="center2"${S.sheet.off&&(S.sheet.off.x||S.sheet.off.y)?'':' disabled'}>Схема по центру листа</button></div>`)
   +(sc?secBlock(sc):'')}
@@ -2690,7 +2699,7 @@ function applyF(k,el){if(el&&el.dataset&&el.dataset.dpi){try{el={type:'pick',val
   else if(o==='st')S.sheet.stamp[key]=val;
   else if(o==='set'&&key==='numUk')S.set.numUk=val==='1';
   else if(o==='set'){if(!(v>0))throw Error('Введите число больше нуля.');if(key==='dMin'&&!DIAMS.includes(v))throw Error('Выберите диаметр из ряда.');if(key==='ang'&&v>=90)throw Error('Угол — от 1 до 89°.');S.set[key]=v;if(S.set.vmin>S.set.vmax||(S.set.vFlat??18)>S.set.vmax)throw Error('Нижняя граница больше верхней.')}
-  else if(o==='fan'){if(['x','y','z'].includes(key)){if(!isFinite(v)||String(val).trim()==='')throw Error('Введите число.');if(Math.abs(v)>10000)throw Error('Координата — от −10 000 до 10 000 м.');S.fan[key]=v}else if(key.startsWith('dm_'))setDm(S.fan,key,val,v);else if(key==='roll'){S.fan.roll=+val||0;const d=geometry(compile()).fanOutDir,ai=dirVec(S.fan.dir);S.fan.ho2=Math.abs(d.y)>.5?(d.y>0?'+y':'-y'):Math.abs(d.x)>=Math.abs(d.z)?(d.x>0?'+x':'-x'):(ai.x>0?'-x':'+x')}else if(key==='cat')setFanCat(val);
+  else if(o==='fan'){if(['x','y','z'].includes(key)){if(!isFinite(v)||String(val).trim()==='')throw Error('Введите число.');if(Math.abs(v)>10000)throw Error('Координата — от −10 000 до 10 000 м.');S.fan[key]=v}else if(key.startsWith('dm_'))setDm(S.fan,key,val,v);else if(key==='roll'){S.fan.roll=+val||0;delete S.fan.so2;const d=geometry(compile()).fanOutDir,ai=dirVec(S.fan.dir);S.fan.ho2=Math.abs(d.y)>.5?(d.y>0?'+y':'-y'):Math.abs(d.x)>=Math.abs(d.z)?(d.x>0?'+x':'-x'):(ai.x>0?'-x':'+x')}else if(key==='cat')setFanCat(val);
    else if(FAN_LIM[key]){const t=String(val).trim();if(t!==''){if(!isFinite(v)||v<0)throw Error('Введите число не меньше 0.');if(v>FAN_LIM[key][0])throw Error(FAN_LIM[key][1])}S.fan[key]=t}else S.fan[key]=txtLim(val,key)}
   else if(o==='eld'){const C=compile(),e=byId(key),sid=C.secOf[key],a0=byId(sid);if(e&&a0){const st={lock:a0.lock,d:a0.d},p=e.parent.id==='fan'?null:byId(e.parent.id);
     setOwnD(key,val)}}
