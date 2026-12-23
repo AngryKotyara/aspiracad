@@ -1,14 +1,14 @@
 {
  "name": "АспираCAD",
- "version": "1.7.51",
- "build": 59,
+ "version": "1.7.52",
+ "build": 60,
  "date": "2026-12-23",
- "file": "app/aspiracad-59.html",
- "size": 570488,
- "sha256": "76d03d95d5f7ea1d8dafd1a5962b384a28838dc942f9a5d7624277720b915170",
+ "file": "app/aspiracad-60.html",
+ "size": 570422,
+ "sha256": "25c73746b27969dd5424ec0b1bee050055de3b667cfc799cea0b1affdd1a5feb",
  "minShell": 8,
  "apk": "https://github.com/AngryKotyara/aspiracad/raw/main/AspiraCAD.apk",
  "notes": [
-  "Таблица участков: значения больше не перекрывают друг друга — ширина графы подстраивается под содержимое."
+  "Новый логотип АспираCAD — циклон — в шапке приложения."
  ]
 }

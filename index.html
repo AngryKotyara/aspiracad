@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script>var APP_VER='1.7.51',APP_BUILD=59;
+<script>var APP_VER='1.7.52',APP_BUILD=60;
 /* Облачное обновление: если в памяти лежит скачанная и проверенная сборка новее встроенной — подставить её вместо этой страницы. */
 (function(w,d){if(w.__OTA_ON)return;w.__BUILTIN={v:APP_VER,b:APP_BUILD};try{if(!w.AndroidBridge)return;var L=w.localStorage;
 var m=JSON.parse(L.getItem('aspcad.ota')||'null');if(!m||m.off||!(m.build>APP_BUILD))return;
@@ -12,6 +12,7 @@ var t=+L.getItem('aspcad.ota.try')||0;if(t>=2){m.off=1;m.fail=1;L.setItem('aspca
 var h=L.getItem('aspcad.ota.html');if(!h||h.length!==m.len||h.indexOf('APP_BUILD='+m.build+';')<0)return;
 L.setItem('aspcad.ota.try',String(t+1));w.__OTA_ON=1;d.write(h+'<plaintext hidden>')}catch(e){}})(window,document)</script>
 <title>АспираCAD — схемы аспирации</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%23111417'/%3E%3Cg transform='translate(17.4 14) scale(.77)'%3E%3Cpath fill='%23fff' d='M48 5H72V15H48ZM6 20H92V42L28 54V38H6ZM30.7 61L92 49V56L84.4 70L42.2 82ZM46 89L80.5 77L68 100H52Z'/%3E%3Cpath fill='%23f0372b' d='M44 105H76V115H44Z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -38,7 +39,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .top{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--ln);background:var(--pn);position:relative;z-index:5}
 .brand{display:flex;align-items:center;gap:8px;font:700 17px/1 'Inter Tight',Inter,sans-serif;white-space:nowrap}
-.brand svg{width:28px;height:28px}.brand span{color:var(--acc)}
+.brand svg{width:34px;height:34px}.brand span{color:var(--acc)}
 .tabs{display:flex;background:var(--pn2);border-radius:10px;padding:3px;gap:2px}
 .tabs button{border:0;background:none;padding:7px 14px;border-radius:8px;font-weight:600;white-space:nowrap;min-height:var(--bh)}
 .tabs button.on{background:var(--on);color:var(--onink)}
@@ -290,7 +291,7 @@ body[data-view=calc] .wk{grid-template-columns:minmax(0,1fr)!important;grid-temp
 <body>
 <nav class="docbar" id="docBar" aria-label="Документы"></nav>
 <header class="top">
- <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--on)"/><circle cx="14" cy="18" r="7" fill="none" stroke="var(--onink)" stroke-width="2.2"/><path d="M14 11h11v5h-4" fill="none" stroke="var(--onink)" stroke-width="2.2"/><circle cx="14" cy="18" r="2" fill="var(--acc)"/></svg><b>Аспира<span>CAD</span></b></div>
+ <div class="brand"><svg class="logo" viewBox="-7 4 112 112" role="img" aria-label="АспираCAD"><path fill="var(--ink)" d="M48 5H72V15H48ZM6 20H92V42L28 54V38H6ZM30.7 61L92 49V56L84.4 70L42.2 82ZM46 89L80.5 77L68 100H52Z"/><path fill="var(--acc)" d="M44 105H76V115H44Z"/></svg><b>Аспира<span>CAD</span></b></div>
  <nav class="tabs" role="tablist"><button data-view="d2" class="on" role="tab">Схема</button><button data-view="d3" role="tab">3D-модель</button><button data-view="calc" role="tab">Расчёт</button></nav>
  <span class="sp"></span>
  <div class="grp">
